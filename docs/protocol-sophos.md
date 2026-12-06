@@ -220,14 +220,15 @@ Still needed with a controlled test:
 | Portal | Sophos/Cyberoam captive portal on private gateway:8090 |
 | Credentials submitted | **One logout (no password) + one fresh login POST; not stored** |
 | Test account | Used for one controlled logout→login; session restored; internet verified |
+| Policy | Automated login confirmed allowed by the project owner on 2026-12-07; no dedicated test account provided; distribution still open |
 | Fixtures committed | Captured success + logout shapes, reduced page/headers, inferred failure/challenge shapes |
 | Reviewed by | Pending user review |
 | Next step | Invalid/limit/expiry capture (controlled); then full provider support claim |
 
 ## 10. Open questions for IT / the college
 
-- Is automated authentication permitted by the acceptable-use policy?
-- Is there a test account that will not lock a real student account?
+- **Automated authentication:** **Allowed.** Confirmed by the project owner on 2026-12-07; automated login is already done in practice. No written policy reference was supplied.
+- **Dedicated test account:** **None provided.** The controlled logout/login test used the owner's account and restored the session. Failure, limit and expiry tests still need explicit approval because they may lock that account.
 - What is the session timeout and concurrent-session limit?
 - Is there a documented rate limit or lockout policy?
 - Is HTTPS planned for the captive portal?

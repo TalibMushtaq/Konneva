@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Confirm automated-login policy
+**What changed:** Recorded the project owner’s confirmation that automated login is allowed on the college network and is already done in practice. Updated `docs/protocol-sophos.md`, `docs/phase-0/README.md`, `docs/decisions.md` and `README.md`; the local plan/todo now separate automated-login permission from redistribution permission.
+**Why:** The Phase 0 discovery checklist required the acceptable-use answer before claiming portal support or encouraging other students to use the tool.
+**Impact:** Automated login is no longer an open policy question. Distribution to other students remains unconfirmed, and no dedicated test account was provided, so failure/limit/expiry attempts still use the owner’s account only with explicit approval.
+**Follow-ups:** Confirm permission to distribute Konneva to other students before release. Keep raw captures, credentials and cookies out of the repository.
+
 ## [2026-12-06] - Phase 0.4 Tauri/Vite scaffold and toolchain record
 **What changed:** Turned `src-tauri/` into the Tauri app package (`build.rs`, `src/main.rs`, `src/lib.rs`, `tauri.conf.json`, `capabilities/default.json`, generated desktop/bundle icons) while keeping it as the Cargo workspace root. Added `ui/` with Vite 8, React 19, TypeScript and a placeholder dashboard, plus `konneva-testkit` with documented-range Wi-Fi/probe fixtures and a recording `PortalHttp`. Pinned Rust `1.96.1`, added `deny.toml`, and added UI, `windows-latest`, `cargo audit` and `cargo deny` CI jobs (the Linux Rust job installs GTK/WebKitGTK/rsvg headers now that the app crate is in the workspace). Recorded exact versions in `docs/toolchain.md` and partial D0 evidence in `docs/stack-decision.md`, including the fresh-clone UI-before-Rust build order.
 **Why:** Phase 0.4 requires a checked-in desktop shell, strict CSP, minimal capabilities and reproducible toolchain evidence before tray/supervisor work starts. The Windows CI job catches MSVC/WebView2 build drift without pretending a physical machine was tested.

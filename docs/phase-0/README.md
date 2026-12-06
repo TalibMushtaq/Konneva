@@ -48,7 +48,7 @@ Phase 0 answers the questions the implementation must not guess: what the Sophos
 
 ## Step-by-step
 
-1. **Ask first.** Check the acceptable-use policy and ask IT whether automated login and a test account are allowed.
+1. **Ask first.** Check the acceptable-use policy and ask IT whether automated login and a test account are allowed. **Update 2026-12-07:** automated login is confirmed allowed; no dedicated test account was provided, so keep failure tests gated on explicit approval.
 2. **Prepare DevTools.** Network tab → Preserve log + Disable cache; clear portal cookies.
 3. **Trigger the portal.** Disconnect/reconnect Wi-Fi, open an HTTP URL, record the redirect chain.
 4. **Capture the login page.** Form action, method, fields, hidden inputs, CSRF, JS-computed fields.

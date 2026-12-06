@@ -57,7 +57,7 @@ Start with [`docs/phase-0/README.md`](docs/phase-0/README.md), then fill in [`do
 
 **Safety rules:**
 
-- Use a test account if possible and check the college’s acceptable-use policy.
+- Use a test account if possible and check the college’s acceptable-use policy. **Automated login is confirmed allowed (2026-12-07); no dedicated test account was provided, so failure tests use the owner’s account only with explicit approval.**
 - Do not commit raw captures, HAR files, cookies, credentials or unredacted screenshots.
 - Capture read-only; do not probe other networks or attempt unauthorized access.
 - One wrong-password attempt is enough to learn the failure message; never loop.

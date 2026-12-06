@@ -23,6 +23,7 @@ This is the short working decision log. The full rationale lives in the internal
 | 2026-12-06 | **Android later; share docs, fixtures and conformance scenarios** | No code sharing in v1 |
 | 2026-12-06 | **No auto-updater; a notify-only checker is post-v1** | Smaller attack surface |
 | 2026-12-06 | **Windows signing decision deferred until before Phase 7** | Needs eligibility, budget and lead-time checks first |
+| 2026-12-07 | **Automated login is allowed on the college network** | Project owner confirmed it is allowed and already done in practice; no written policy reference or dedicated test account was provided |
 
 ## Open
 
@@ -30,7 +31,7 @@ This is the short working decision log. The full rationale lives in the internal
 |---|---|---|
 | Windows signing: Azure Artifact Signing vs. OV certificate vs. unsigned pilot | Other students install it; SmartScreen is a real barrier | Before Phase 7 |
 | Signing budget and certificate lead time | Certificate identity paperwork can take days/weeks | Before Phase 7 |
-| College acceptable-use policy and permission to distribute | Legal/ethical prerequisite | Before Phase 0 capture / release |
+| Permission to distribute Konneva to other students | Automated login itself is confirmed allowed; redistribution is a separate policy question | Before release |
 | Sophos firmware/template version, if IT can provide it | Helps explain protocol changes over time | Before v1 release |
 
 ## Architecture decisions proposed by the plan
