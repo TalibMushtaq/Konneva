@@ -14,7 +14,8 @@ This is the short working decision log. The full rationale lives in the internal
 | 2026-12-06 | **License: MIT** | Public repository is MIT-licensed |
 | 2026-12-06 | **Release hosting: GitHub Releases + AUR** | Windows installer, Linux packages, checksums and release notes on GitHub; Arch package on the AUR |
 | 2026-12-06 | v1 is desktop-only | Android is a later companion app sharing documents, fixtures and conformance scenarios |
-| 2026-12-06 | **Pause code until the real Phase 0 capture** | Do not guess Sophos protocol details; capture the college portal first |
+| 2026-12-06 | **Phase 0 partial capture + Sophos provider implemented** | `/login.xml` request shape and a live `LIVE` success captured; failure/limit/expiry tests still pending |
+| 2026-12-06 | **One live login POST, no stored credentials** | No retry; raw captures kept out of git; username/password not committed |
 
 ## Open
 
