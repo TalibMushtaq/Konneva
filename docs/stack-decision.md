@@ -25,7 +25,7 @@ Record exact versions: Omarchy, Hyprland, Quickshell/omarchy-shell, NetworkManag
 | Linux Wi-Fi snapshot | Omarchy / NetworkManager 1.58.1-2 | PASS | `konneva-net` live snapshot test (SSID, IPv4, gateway, default route) |
 | Keyring round-trip | Omarchy / GNOME Keyring Secret Service | PASS | `konneva-vault` live test on 2026-12-06 |
 | `libappindicator` runtime dependency | target/debug/konneva | PASS (not loaded) | `ldd` lists GTK/WebKitGTK but not `libappindicator`, despite it remaining a build dependency of the tray stack |
-| Windows build toolchain | GitHub `windows-latest` | PENDING | CI job added in Phase 0.4; needs the first pushed run |
+| Windows build toolchain | GitHub `windows-latest` | PASS (compile only) | CI run `47685135273`: `cargo check --workspace` succeeded with MSVC + WebView2 runner prerequisites; no window/WLAN test yet |
 
 The remaining D0 rows (tray, live network transitions, autostart, multi-homed
 HTTP, clean exit, GNOME/KDE/Windows) stay blank until the tray and supervisor
