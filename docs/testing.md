@@ -37,6 +37,7 @@
 - Property test: no double login, no login from forbidden states.
 - Guarded HTTP client: allowed GET/POST, redirect refusal, public HTTP host refusal, wrong host/port/path, URL userinfo, credential-bearing query refusal, timeout and response-size cap.
 - Vault: memory-only session round-trip, credential encode/decode, missing entries, typed error statuses. The real OS keyring round-trip is an ignored test and must be run on a desktop session.
+- Conformance: shared JSON scenarios replayed against the reducer (`cargo test -p konneva-state --test conformance`).
 
 ## Adding a test
 

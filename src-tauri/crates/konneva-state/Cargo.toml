@@ -11,3 +11,5 @@ konneva-types = { path = "../konneva-types" }
 
 [dev-dependencies]
 proptest.workspace = true
+serde.workspace = true
+serde_json.workspace = true

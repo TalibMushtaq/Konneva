@@ -1,0 +1,28 @@
+{
+  "name": "session-limit-never-retries",
+  "provider": "sophos",
+  "profile": {
+    "id": "college",
+    "name": "College Wi-Fi",
+    "ssid": "COLLEGE_SSID",
+    "provider": "sophos",
+    "providerConfig": {
+      "portalHost": "192.0.2.1",
+      "portalPort": 8090
+    },
+    "credentialRef": "college",
+    "recheckSeconds": 60,
+    "enabled": true
+  },
+  "hasCredentials": true,
+  "events": [
+    { "type": "WifiAvailable", "ssid": "COLLEGE_SSID", "gateway": "192.0.2.1" },
+    { "type": "ProbeResult", "result": "PortalIntercept" },
+    { "type": "LoginResult", "result": "SessionLimitReached" }
+  ],
+  "expect": {
+    "finalState": "AuthFailed",
+    "loginEffectsEmitted": 1,
+    "probeEffectsEmitted": 1
+  }
+}

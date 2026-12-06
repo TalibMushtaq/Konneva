@@ -1,0 +1,27 @@
+{
+  "name": "internet-no-login",
+  "provider": "sophos",
+  "profile": {
+    "id": "college",
+    "name": "College Wi-Fi",
+    "ssid": "COLLEGE_SSID",
+    "provider": "sophos",
+    "providerConfig": {
+      "portalHost": "192.0.2.1",
+      "portalPort": 8090
+    },
+    "credentialRef": "college",
+    "recheckSeconds": 60,
+    "enabled": true
+  },
+  "hasCredentials": true,
+  "events": [
+    { "type": "WifiAvailable", "ssid": "COLLEGE_SSID", "gateway": "192.0.2.1" },
+    { "type": "ProbeResult", "result": "Internet" }
+  ],
+  "expect": {
+    "finalState": "Connected",
+    "loginEffectsEmitted": 0,
+    "probeEffectsEmitted": 1
+  }
+}

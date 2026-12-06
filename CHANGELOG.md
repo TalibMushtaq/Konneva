@@ -17,6 +17,7 @@ All notable changes to Konneva are documented here. The format is based on [Keep
 - Rust CI job: format, clippy and workspace tests.
 - Guarded-client tests: allowed GET/POST, redirect refusal, public-host refusal, wrong host/port/path, URL userinfo, credential-query refusal, timeout and body cap.
 - Vault tests: session round-trip, encode/decode, missing entries, typed error statuses; OS keyring round-trip is an ignored desktop-only test.
+- Conformance runner and shared scenarios: internet/no login, portal success, invalid credentials, session limit, foreign SSID, transient backoff, user retry and stop/cancel.
 - Branding assets: 1024×1024 Konneva app icon in SVG and PNG.
 - Phase 0 discovery scaffolding: capture guide, protocol template, fixture layout, HAR report generator, sanitization helper, secret scan, device-test-log template, stack-decision template and threat-model draft.
 - Conformance scenario format, Windows/Linux packaging notes and a Linux `.desktop` template.

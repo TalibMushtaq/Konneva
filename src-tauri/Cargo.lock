@@ -1307,6 +1307,8 @@ dependencies = [
  "konneva-provider-api",
  "konneva-types",
  "proptest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

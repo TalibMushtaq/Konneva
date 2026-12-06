@@ -2,7 +2,14 @@
 
 Shared, platform-neutral scenarios that every Konneva state machine must pass. They are also intended to be shared with the future Android companion app.
 
-**Status: no scenarios yet.** Add them in Phase 1 after the reducer and effect model exist.
+**Status: the Rust runner and the first shared scenarios exist.** Run them with:
+
+```bash
+cd src-tauri
+cargo test -p konneva-state --test conformance
+```
+
+The future Android app should replay the same JSON files against its own reducer.
 
 ## Purpose
 
@@ -51,16 +58,21 @@ They describe a sequence of events and the expected final state/effects, without
 - A new provider may add provider-specific scenarios, but the core scenarios stay provider-neutral.
 - A failing scenario is a real divergence; fix the code or explicitly document why the scenario is wrong.
 
-## Planned scenarios
+## Current scenarios
 
-- Internet already available → no login.
-- Portal detected → one login → success.
-- Invalid credentials → no automatic retry.
-- Session limit → no automatic retry.
-- Transient failure → bounded backoff.
+- `internet-no-login.json` — internet already available → no login.
+- `portal-success.json` — portal detected → one login → success.
+- `invalid-credentials-never-retries.json` — invalid credentials → no automatic retry.
+- `session-limit-never-retries.json` — session limit → no automatic retry.
+- `foreign-ssid-no-credentials.json` — foreign SSID → no probe or login.
+- `transient-backoff-then-probe.json` — transient failure → bounded backoff → probe.
+- `invalid-then-user-retry.json` — user action allows exactly one more attempt.
+- `stop-cancels-and-blocks.json` — stopped → no probes or logins.
+
+## Still to add
+
 - Wi-Fi changes during login → in-flight login cancelled.
-- Foreign SSID → no credentials.
 - Gateway mismatch → no credentials.
-- Stopped → no probes or logins.
 - Missing provider → `NeedsSetup`.
 - Two providers match → `NeedsSetup`, no auto-pick.
+- Keyring locked → `NeedsSetup`, no loop.
