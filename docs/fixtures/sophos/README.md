@@ -48,7 +48,8 @@ Every captured fixture must have a row. Synthetic fixtures are listed separately
 | `captured/login-page-reduced.html` | Real `GET /`, reduced/sanitized | 2026-12-06 | OpenCode + user review pending | No credentials submitted; vendor CSS/JS removed |
 | `captured/headers-portal.txt` | Real `GET /` headers, sanitized | 2026-12-06 | OpenCode | Proxy/date redacted; no cookies observed |
 | `captured/login-request-template.txt` | Reconstructed from real client JS | 2026-12-06 | OpenCode | No credentials; request shape only |
-| `captured/login-response-live.xml` | **Captured** live POST; account already signed in | 2026-12-06 | OpenCode | `status=LIVE`; no username stored; no cookies |
+| `captured/login-response-live.xml` | **Captured** fresh logout→login POST | 2026-12-06 | OpenCode | `status=LIVE`; no username stored; no cookies |
+| `captured/logout-response-login.xml` | **Captured** logout POST | 2026-12-06 | OpenCode | `status=LOGIN`; message “You've signed out”; no username/cookies |
 | `captured/login-response-login.xml` | **Inferred** from real client JS | 2026-12-06 | OpenCode | `status=LOGIN`; verify with test account |
 | `captured/login-response-challenge.xml` | **Inferred** from real client JS | 2026-12-06 | OpenCode | `status=CHALLENGE`; v1 does not automate |
 

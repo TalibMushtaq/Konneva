@@ -18,7 +18,7 @@ All notable changes to Konneva are documented here. The format is based on [Keep
 - Guarded-client tests: allowed GET/POST, redirect refusal, public-host refusal, wrong host/port/path, URL userinfo, credential-query refusal, timeout and body cap.
 - Vault tests: session round-trip, encode/decode, missing entries, typed error statuses; the OS keyring round-trip passed on Omarchy/Hyprland with GNOME Keyring Secret Service on 2026-12-06.
 - Conformance runner and shared scenarios: internet/no login, portal success, invalid credentials, session limit, foreign SSID, transient backoff, user retry and stop/cancel.
-- Phase 0 Sophos capture: portal root/client JS read-only, exact `/login.xml` request shape and one live `LIVE` success response. No credentials stored; failure/limit/expiry still pending.
+- Phase 0 Sophos capture: portal root/client JS read-only, exact `/login.xml` request shape, controlled logout (`LOGIN`) and one fresh login (`LIVE`). Internet restored; no credentials stored; failure/limit/expiry still pending.
 - `konneva-provider-sophos`: detection, config validation, one-attempt `/login.xml` request builder and `LIVE`/`LOGIN`/`CHALLENGE` mapping, with contract tests against the captured/sanitized fixtures.
 - Branding assets: 1024×1024 Konneva app icon in SVG and PNG.
 - Phase 0 discovery scaffolding: capture guide, protocol template, fixture layout, HAR report generator, sanitization helper, secret scan, device-test-log template, stack-decision template and threat-model draft.

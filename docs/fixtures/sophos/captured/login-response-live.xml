@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Captured from the real college portal on 2026-12-06 via one POST to
-  /login.xml. The account was already signed in, so this is the
-  success/already-authenticated response shape, not proof of a fresh login.
-  The message uses the portal's literal {username} placeholder; no account
-  identifier is stored here.
+  Captured from the real college portal on 2026-12-06 via a controlled
+  logout -> fresh login cycle. The logout returned LOGIN, then exactly one
+  fresh POST to /login.xml returned this LIVE response. The message uses the
+  portal's literal {username} placeholder; no account identifier is stored.
 -->
 <requestresponse>
   <status>LIVE</status>

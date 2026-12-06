@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Captured from the real college portal on 2026-12-06 via one POST to
+  /logout.xml (mode=193). No password was sent. No account identifier or
+  cookie value is stored here.
+-->
+<requestresponse>
+  <status>LOGIN</status>
+  <message>You've signed out</message>
+</requestresponse>

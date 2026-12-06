@@ -1,11 +1,11 @@
 # Sophos captive portal — protocol document
 
-**Status: partial capture + live success response captured on 2026-12-06.**
+**Status: fresh logout→login success verified on 2026-12-06.**
 **Provider ID:** `sophos`
 **Owner:** Talib
 **Last updated:** 2026-12-06
 
-> This document is the single source of truth for the Sophos provider. The portal page and client JavaScript were captured read-only, then one live POST to `/login.xml` returned a real `LIVE` success response. The account was already signed in, so a fresh logout→login cycle, invalid-credential response, session limit, data limit and session expiry still require a controlled test. Do not claim those are verified until they are captured.
+> This document is the single source of truth for the Sophos provider. The portal page and client JavaScript were captured read-only. A controlled logout→fresh-login cycle then captured both response shapes: logout returned `LOGIN`, and exactly one fresh login POST returned `LIVE`. Invalid-credential, session-limit, data-limit and session-expiry responses still require controlled tests. Do not claim those are verified until they are captured.
 
 ## 0. Capture summary
 
@@ -22,9 +22,9 @@
 | Live-check endpoint | `GET live?mode=192&username=…&a=…&producttype=0` (portal JS only; not used as keepalive) |
 | CSRF / hidden fields | None observed |
 | Cookies on GET `/` | None observed |
-| Credentials submitted | **One POST to `/login.xml` for the live test; not stored** |
-| Live test result | HTTP 200 `text/xml`, `<status>LIVE</status>`, account already signed in, no `Set-Cookie` |
-| Transport | HTTP; the one test POST traversed the local network in cleartext |
+| Credentials submitted | **One logout POST (no password) + one fresh login POST; not stored** |
+| Live test result | Logout → `<status>LOGIN</status>`; fresh login → HTTP 200 `text/xml`, `<status>LIVE</status>`; no `Set-Cookie`; internet restored |
+| Transport | HTTP; the fresh login POST traversed the local network in cleartext |
 
 The full vendor page and JavaScript are not copied into the repository. The committed fixture is a reduced, sanitized excerpt. Raw captures stay outside git.
 
@@ -57,7 +57,15 @@ The full vendor page and JavaScript are not copied into the repository. The comm
   - `LOGIN` → rejected / logged out
   - `CHALLENGE` → challenge flow; store `<state>` for the next request
 - A `<message>` element carries user-facing text. `[Captured for status semantics]`
-- A live `POST /login.xml` returned `200 text/xml` with this exact sanitized shape (no account identifier stored):
+- A controlled `POST /logout.xml` (`mode=193`, no password) returned `200 text/xml`:
+  ```xml
+  <requestresponse>
+    <status>LOGIN</status>
+    <message>You've signed out</message>
+  </requestresponse>
+  ```
+  `[Captured]`
+- Immediately after logout, exactly one fresh `POST /login.xml` returned `200 text/xml` with this exact sanitized shape (no account identifier stored):
   ```xml
   <requestresponse>
     <status>LIVE</status>
@@ -67,7 +75,7 @@ The full vendor page and JavaScript are not copied into the repository. The comm
     <user></user>
   </requestresponse>
   ```
-  The account was already signed in, so this is a success/already-authenticated response, not proof of a fresh login. No `Set-Cookie` header was observed. `[Captured]`
+  This is a verified fresh login, not an already-authenticated response. No `Set-Cookie` header was observed. Internet access was independently confirmed with HTTP 204 and HTTPS 200 probes. `[Captured]`
 - Logout uses `POST logout.xml` with `mode=193`, `username`, `a`, `producttype=0`. `[Captured from JS]`
 - The portal JS has a live-check request: `GET live?mode=192&username=<lowercased>&a=<epoch-ms>&producttype=0`, expecting an XML response with `ack`, `nack`, `live_off` or `login_again`. **Konneva must not use this as a keepalive mechanism.** `[Captured from JS]`
 - The portal sets `producttype` to `0` (web), `1` (iOS) or `2` (Android) based on the user agent. Konneva will use `0` with a neutral desktop user agent and verify. `[Captured from JS]`
@@ -90,8 +98,8 @@ The full vendor page and JavaScript are not copied into the repository. The comm
 | 10 | Timestamp field/format | Captured | `a` = epoch milliseconds |
 | 11 | `mode` / `producttype` | Captured | login `191`, logout `193`, live check `192`; web `producttype=0` |
 | 12 | Cookies before login | Captured | None observed on `GET /` |
-| 13 | Cookies after login | Captured | None observed on the live `LIVE` response |
-| 14 | Success response | Captured | HTTP 200 `text/xml`; `<status>LIVE</status>`; root `<requestresponse>`; account was already signed in |
+| 13 | Cookies after login | Captured | None observed on the fresh `LIVE` response |
+| 14 | Success response | Captured | Fresh logout→login: HTTP 200 `text/xml`; `<status>LIVE</status>`; root `<requestresponse>` |
 | 15 | Invalid-password response | Partial | `<status>LOGIN</status>` from JS; exact message pending (one controlled attempt only) |
 | 16 | Maximum-login-limit response | **UNKNOWN** | Requires a safe test account or IT guidance |
 | 17 | Data/usage-limit response | **UNKNOWN** | Requires a safe test account or IT guidance |
@@ -99,7 +107,7 @@ The full vendor page and JavaScript are not copied into the repository. The comm
 | 19 | Session lifetime / idle timeout | **UNKNOWN** | Portal JS uses a 180-second live interval; actual server policy pending |
 | 20 | User-agent sensitivity | Partial | JS sets producttype 0/1/2 by UA; desktop `0`; verify with test account |
 | 21 | HTTPS certificate validity | Partial | Login portal is HTTP; user portal is advertised on 4443 but is not needed for login |
-| 22 | Logout endpoint | Captured from JS | `POST /logout.xml`, `mode=193` |
+| 22 | Logout endpoint | Captured live | `POST /logout.xml`, `mode=193`; response `<status>LOGIN</status>`, `<message>You've signed out</message>` |
 | 23 | Rate limit / lockout policy | **UNKNOWN** | Ask IT; never loop login attempts |
 | 24 | OTP/voucher/SSO/terms step | Partial | `loginType='0'` credential flow; SSO code exists but is disabled; `CHALLENGE` status exists. v1 does not automate challenge/OTP |
 
@@ -171,7 +179,8 @@ Use `<status>` for classification, not `<message>`. The message is for the user 
 | `captured/login-page-reduced.html` | Reduced real capture | Fields, variables and request shape; vendor CSS/JS removed |
 | `captured/headers-portal.txt` | Sanitized real headers | GET `/`; proxy/date redacted |
 | `captured/login-request-template.txt` | Reconstructed request | From the real client JS; no credentials |
-| `captured/login-response-live.xml` | **Captured** | `status=LIVE`; account already signed in; no username stored |
+| `captured/login-response-live.xml` | **Captured** | Fresh logout→login; `status=LIVE`; no username stored |
+| `captured/logout-response-login.xml` | **Captured** | Logout; `status=LOGIN`; message “You've signed out” |
 | `captured/login-response-login.xml` | Inferred shape | `status=LOGIN`; verify with a controlled wrong-password attempt |
 | `captured/login-response-challenge.xml` | Inferred shape | `status=CHALLENGE`; v1 does not automate |
 
@@ -186,14 +195,14 @@ Completed:
 - [x] Login field names, body shape, timestamp field and mode/producttype values.
 - [x] Response status semantics from the client JS.
 - [x] Logout/live-check endpoints from the client JS.
-- [x] One live `POST /login.xml` returned `LIVE`; account was already signed in.
+- [x] One controlled logout returned `LOGIN`.
+- [x] Exactly one fresh `POST /login.xml` returned `LIVE`; internet restored.
 - [x] No post-login cookies observed.
-- [x] Reduced sanitized fixture and sanitized headers.
+- [x] Reduced sanitized fixtures and sanitized headers.
 - [x] No credentials stored in the repo or docs; no retry.
 
 Still needed with a controlled test:
 
-- [ ] Fresh logout→login cycle (only with user approval; it would end the current session).
 - [ ] Invalid-password response and exact message; one deliberate attempt only.
 - [ ] Maximum-login-limit response.
 - [ ] Data/usage-limit response.
@@ -209,11 +218,11 @@ Still needed with a controlled test:
 | Date | 2026-12-06 |
 | Network | College Wi-Fi (SSID redacted) |
 | Portal | Sophos/Cyberoam captive portal on private gateway:8090 |
-| Credentials submitted | **One POST to `/login.xml`; not stored** |
-| Test account | Used once; account was already signed in; no logout performed |
-| Fixtures committed | One captured success shape + reduced page/headers + inferred failure/challenge shapes |
+| Credentials submitted | **One logout (no password) + one fresh login POST; not stored** |
+| Test account | Used for one controlled logout→login; session restored; internet verified |
+| Fixtures committed | Captured success + logout shapes, reduced page/headers, inferred failure/challenge shapes |
 | Reviewed by | Pending user review |
-| Next step | Optional fresh logout→login, then invalid/limit/expiry capture; implement provider |
+| Next step | Invalid/limit/expiry capture (controlled); then full provider support claim |
 
 ## 10. Open questions for IT / the college
 
@@ -226,7 +235,7 @@ Still needed with a controlled test:
 
 ## 11. Safety rules
 
-- One live login POST was submitted for the success capture; credentials were not stored and no retry was made.
+- One controlled logout plus one fresh login POST were submitted; credentials were not stored and no retry was made. The session was restored and verified.
 - Do not commit raw captures, HAR files, cookies, credentials or unredacted screenshots.
 - One wrong-password attempt is enough later; never loop.
 - Do not use the portal’s live-check endpoint as a keepalive or session-timeout circumvention.

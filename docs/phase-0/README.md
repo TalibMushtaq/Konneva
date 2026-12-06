@@ -1,8 +1,8 @@
 # Phase 0 — portal discovery
 
-**Status: partial capture + live success response (2026-12-06); failure/limit/expiry still pending.**
+**Status: fresh logout→login success verified (2026-12-06); failure/limit/expiry still pending.**
 
-The portal page and client JavaScript were captured read-only. One live `POST /login.xml` then returned `<status>LIVE</status>`; the account was already signed in. The login endpoint, fields, timestamp and success shape are known. No credentials were stored. A controlled test is still needed for invalid-password, limits and expiry.
+The portal page and client JavaScript were captured read-only. A controlled logout returned `<status>LOGIN</status>`, then exactly one fresh `POST /login.xml` returned `<status>LIVE</status>` and internet access was restored. The login endpoint, fields, timestamp, success and logout shapes are known. No credentials were stored. Controlled tests are still needed for invalid-password, limits and expiry.
 
 Phase 0 answers the questions the implementation must not guess: what the Sophos portal actually does on the college network, and which parts must remain configurable.
 
@@ -10,9 +10,9 @@ Phase 0 answers the questions the implementation must not guess: what the Sophos
 
 | Deliverable | File | Status |
 |---|---|---|
-| Protocol document | [`../protocol-sophos.md`](../protocol-sophos.md) | Partial real capture + live success shape |
-| Sanitized fixtures | [`../fixtures/sophos/`](../fixtures/sophos/) | Reduced real capture + captured `LIVE` response + inferred failure/challenge |
-| Capture notes | this file + protocol doc | Portal/JS + one live success; failure/expiry pending |
+| Protocol document | [`../protocol-sophos.md`](../protocol-sophos.md) | Partial real capture + fresh login/logout shapes |
+| Sanitized fixtures | [`../fixtures/sophos/`](../fixtures/sophos/) | Reduced capture + fresh `LIVE`/logout + inferred failure/challenge |
+| Capture notes | this file + protocol doc | Portal/JS + fresh logout→login; failure/expiry pending |
 | Mock portal | [`../../tools/mock-portal/`](../../tools/mock-portal/) | Runnable |
 | HAR report generator | [`../../scripts/har-report.py`](../../scripts/har-report.py) | Available |
 | Sanitization helper | [`../../scripts/sanitize-fixtures.sh`](../../scripts/sanitize-fixtures.sh) | Available |
@@ -24,12 +24,11 @@ Phase 0 answers the questions the implementation must not guess: what the Sophos
 - Login page title, variables and client script references.
 - Login request shape, fields, timestamp and status semantics.
 - Logout and live-check endpoints from the client script.
-- One live `LIVE` success response; no post-login cookies observed.
+- Controlled logout (`LOGIN`) then one fresh login (`LIVE`); no post-login cookies observed.
 - Reduced/sanitized fixtures and headers.
 
 ## What still needs a controlled test
 
-- Fresh logout→login cycle (only with user approval; it ends the current session).
 - Exact invalid-password XML/message (one deliberate attempt only).
 - Maximum-login-limit and data/usage-limit responses.
 - Session expiry behaviour.
