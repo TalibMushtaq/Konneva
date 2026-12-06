@@ -12,7 +12,9 @@ All notable changes to Konneva are documented here. The format is based on [Keep
   - `konneva-provider-api`: `PortalProvider`/`PortalHttp` contracts, typed login results, capabilities and guard rules.
   - `konneva-state`: vendor-neutral reducer, bounded backoff, profile matching and invariant tests.
   - `konneva-redact`: URL/header redaction helpers.
+  - `konneva-net`: guarded HTTP client with no redirects, no proxy, host/port/scheme/path pinning, private-IPv4 enforcement for HTTP, source binding, timeouts and a response-size cap.
 - Rust CI job: format, clippy and workspace tests.
+- Guarded-client tests: allowed GET/POST, redirect refusal, public-host refusal, wrong host/port/path, URL userinfo, credential-query refusal, timeout and body cap.
 - Branding assets: 1024×1024 Konneva app icon in SVG and PNG.
 - Phase 0 discovery scaffolding: capture guide, protocol template, fixture layout, HAR report generator, sanitization helper, secret scan, device-test-log template, stack-decision template and threat-model draft.
 - Conformance scenario format, Windows/Linux packaging notes and a Linux `.desktop` template.

@@ -18,7 +18,7 @@ Implement `konneva_provider_api::PortalProvider`:
 | `login` | One attempt; at most one credential-bearing request; no retries/sleeps/body logging |
 | `logout` | Optional; `Unsupported` unless proven |
 
-Providers receive `LoginContext` and `&Credentials` only after the guard passes. They never touch the vault, UI or global logger.
+Providers receive `LoginContext` and `&Credentials` only after the guard passes. The `LoginContext` HTTP handle is `Arc<dyn PortalHttp>`; the core implements it with the guarded client in `konneva-net`, which refuses redirects, proxies, public HTTP hosts, non-allowlisted schemes/hosts/ports/paths and credential-bearing query strings. Providers never touch the vault, UI or global logger.
 
 ## Hard rules
 

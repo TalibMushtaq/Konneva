@@ -35,6 +35,7 @@
 - URL/header redaction.
 - Reducer: internet/no login, portal/one login, invalid credentials/no retry, session limit/no retry, transient backoff, foreign SSID, stop/cancel, keyring lock/recovery, profile changes.
 - Property test: no double login, no login from forbidden states.
+- Guarded HTTP client: allowed GET/POST, redirect refusal, public HTTP host refusal, wrong host/port/path, URL userinfo, credential-bearing query refusal, timeout and response-size cap.
 
 ## Adding a test
 

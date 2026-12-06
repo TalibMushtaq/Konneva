@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 0 — portal discovery, with the protocol-independent core started.** There is no working application yet. The repository contains the Phase 0 discovery scaffolding, branding assets, and the pure Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`). The Sophos provider is deliberately not implemented until the real portal capture answers `docs/protocol-sophos.md`.
+**Status: Phase 0 — portal discovery, with the protocol-independent core started.** There is no working application yet. The repository contains the Phase 0 discovery scaffolding, branding assets, the pure Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`), and the guarded HTTP client (`konneva-net`). The Sophos provider is deliberately not implemented until the real portal capture answers `docs/protocol-sophos.md`.
 
 ## What v1 will do
 

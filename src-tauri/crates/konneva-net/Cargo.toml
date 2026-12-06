@@ -1,0 +1,18 @@
+[package]
+name = "konneva-net"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+konneva-provider-api = { path = "../konneva-provider-api" }
+konneva-types = { path = "../konneva-types" }
+reqwest.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+wiremock.workspace = true

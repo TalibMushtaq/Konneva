@@ -41,7 +41,11 @@ fi
 # Raw captures and HAR files must not be committed.
 while IFS= read -r -d '' file; do
   report "raw capture artifact present: ${file#./}"
-done < <(find . -path ./.git -prune -o -type f \( -name '*.har' -o -name '*-raw.*' \) -print0)
+done < <(find . \
+  -path ./.git -prune -o \
+  -path '*/target' -prune -o \
+  -path '*/node_modules' -prune -o \
+  -type f \( -name '*.har' -o -name '*-raw.*' \) -print0)
 
 if [[ -d docs/fixtures ]]; then
   while IFS= read -r -d '' dir; do
@@ -54,7 +58,11 @@ fi
 # Private key material outside the ignored paths.
 while IFS= read -r -d '' file; do
   report "private key material present: ${file#./}"
-done < <(find . -path ./.git -prune -o -type f \( -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' -o -name '*.jks' \) -print0)
+done < <(find . \
+  -path ./.git -prune -o \
+  -path '*/target' -prune -o \
+  -path '*/node_modules' -prune -o \
+  -type f \( -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' -o -name '*.jks' \) -print0)
 
 if [[ "$fail" -ne 0 ]]; then
   echo "[secret-scan] FAILED — review the findings above." >&2
