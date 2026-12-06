@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC FIXTURE. Not a capture from a real Sophos portal. Mock-server use only.
+     Deliberately malformed to exercise the parser's safe fallback. -->
+<requestresponse>
+  <status>LIVE</status>
+  <message>unterminated
+</requestresponse>

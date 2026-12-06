@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC FIXTURE. Not a capture from a real Sophos portal. Mock-server use only. -->
+<requestresponse>
+  <status><![CDATA[LOGIN]]></status>
+  <message><![CDATA[Your session has expired. Please sign in again.]]></message>
+  <logoutmessage><![CDATA[You have successfully logged off]]></logoutmessage>
+  <state><![CDATA[]]></state>
+  <user><![CDATA[]]></user>
+</requestresponse>

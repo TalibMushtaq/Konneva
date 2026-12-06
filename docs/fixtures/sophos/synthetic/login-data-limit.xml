@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SYNTHETIC FIXTURE. Not a capture from a real Sophos portal. Mock-server use only. -->
-<requestresult>
+<!-- SYNTHETIC FIXTURE. Not a capture from a real Sophos portal. Mock-server use only.
+     Data/usage limits are not applicable on the college plan; this shape keeps
+     the generic provider mapping testable for other Sophos deployments. -->
+<requestresponse>
+  <status><![CDATA[LOGIN]]></status>
   <message><![CDATA[Your data transfer has been exceeded, Please contact the administrator]]></message>
-</requestresult>
+  <logoutmessage><![CDATA[You have successfully logged off]]></logoutmessage>
+  <state><![CDATA[]]></state>
+  <user><![CDATA[]]></user>
+</requestresponse>

@@ -6,12 +6,19 @@
 //! in; state and effects come out. The supervisor is responsible for running
 //! the effects and feeding results back as events.
 
-use konneva_provider_api::{LoginResult, TransientReason};
-use konneva_types::{KeyringStatus, ProbeClass, Profile, SafeMsg, WifiSnapshot};
+use std::net::Ipv4Addr;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use konneva_provider_api::{LoginResult, ProviderSelection, TransientReason};
+use konneva_types::{KeyringStatus, ProbeClass, Profile, ProviderId, SafeMsg, WifiSnapshot};
 
 pub const MIN_RECHECK_SECONDS: u64 = 30;
 pub const MAX_RECHECK_SECONDS: u64 = 3600;
 pub const MIN_ATTEMPT_SPACING_MS: u64 = 10_000;
+
+/// Convention from the profile schema: the portal host is also the gateway
+/// expected for this network. Providers still validate the host themselves.
+const PORTAL_HOST_KEY: &str = "portalHost";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SetupReason {
@@ -104,6 +111,7 @@ pub enum Event {
     UserLoginNow,
     WifiChanged(WifiEvent),
     ProbeFinished(ProbeClass),
+    ProbeTimerFired,
     LoginFinished(LoginResult),
     RetryTimerFired,
     CredentialsChanged,
@@ -135,6 +143,7 @@ pub enum Effect {
 pub struct StateMachine {
     state: AppState,
     profiles: Vec<Profile>,
+    providers: Vec<ProviderId>,
     active_profile: Option<Profile>,
     monitoring: bool,
     probe_in_flight: bool,
@@ -147,9 +156,24 @@ pub struct StateMachine {
 
 impl StateMachine {
     pub fn new(profiles: Vec<Profile>) -> Self {
+        let mut providers: Vec<ProviderId> = Vec::new();
+        for profile in &profiles {
+            if !providers.contains(&profile.provider) {
+                providers.push(profile.provider.clone());
+            }
+        }
+        Self::with_providers(profiles, providers)
+    }
+
+    /// Build a reducer with the compiled-in provider IDs.
+    ///
+    /// A profile whose provider is absent yields `NeedsSetup(MissingProvider)`
+    /// instead of silently falling through to another provider.
+    pub fn with_providers(profiles: Vec<Profile>, providers: Vec<ProviderId>) -> Self {
         Self {
             state: AppState::Stopped,
             profiles,
+            providers,
             active_profile: None,
             monitoring: false,
             probe_in_flight: false,
@@ -185,6 +209,13 @@ impl StateMachine {
         self.attempt
     }
 
+    /// Whether the reducer would allow an automatic login on the next portal
+    /// probe. Permanent failures clear this until credentials change, the user
+    /// acts, or the network/profile changes.
+    pub fn auto_login_allowed(&self) -> bool {
+        self.allow_auto_login
+    }
+
     pub fn reduce(&mut self, event: Event) -> Vec<Effect> {
         match event {
             Event::UserStart => self.on_start(),
@@ -192,6 +223,7 @@ impl StateMachine {
             Event::UserLoginNow => self.on_login_now(),
             Event::WifiChanged(event) => self.on_wifi(event),
             Event::ProbeFinished(result) => self.on_probe_finished(result),
+            Event::ProbeTimerFired => self.on_probe_timer(),
             Event::LoginFinished(result) => self.on_login_finished(result),
             Event::RetryTimerFired => self.on_retry_timer(),
             Event::CredentialsChanged => self.on_credentials_changed(),
@@ -305,20 +337,9 @@ impl StateMachine {
             WifiEvent::Changed(snapshot) => {
                 self.last_wifi = Some(snapshot.clone());
 
-                let Some(ssid) = snapshot.ssid.as_deref().filter(|ssid| !ssid.is_empty()) else {
-                    self.active_profile = None;
-                    self.probe_in_flight = false;
-                    self.login_in_flight = false;
-                    self.state = AppState::Disconnected;
-                    return vec![
-                        Effect::CancelInFlight,
-                        Effect::CancelRetry,
-                        Effect::TrayState(TrayState::Disconnected),
-                    ];
-                };
-
-                match self.profile_for_ssid(ssid) {
-                    Ok(Some(profile)) => {
+                match self.profile_for_snapshot(&snapshot) {
+                    Ok(Some(matched)) => {
+                        let profile = matched.profile;
                         let changed = self
                             .active_profile
                             .as_ref()
@@ -335,6 +356,14 @@ impl StateMachine {
                         self.login_in_flight = false;
 
                         let mut effects = vec![Effect::CancelInFlight, Effect::CancelRetry];
+                        if matched.gateway_only {
+                            effects.push(Effect::Log {
+                                level: LogLevel::Warn,
+                                message: SafeMsg::new(
+                                    "SSID is unreadable; matched the profile by gateway only",
+                                ),
+                            });
+                        }
                         effects.extend(self.begin_probe(&profile));
                         effects
                     }
@@ -343,7 +372,7 @@ impl StateMachine {
                         self.probe_in_flight = false;
                         self.login_in_flight = false;
                         self.state = AppState::ForeignNetwork {
-                            ssid: Some(ssid.to_string()),
+                            ssid: snapshot.ssid.clone().filter(|ssid| !ssid.is_empty()),
                         };
 
                         vec![
@@ -354,7 +383,16 @@ impl StateMachine {
                     }
                     Err(reason) => {
                         self.active_profile = None;
-                        self.setup(reason)
+                        self.probe_in_flight = false;
+                        self.login_in_flight = false;
+                        let mut effects = self.setup(reason.clone());
+                        effects.push(Effect::Log {
+                            level: LogLevel::Warn,
+                            message: SafeMsg::new(format!(
+                                "network identity check failed: {reason:?}"
+                            )),
+                        });
+                        effects
                     }
                 }
             }
@@ -585,6 +623,18 @@ impl StateMachine {
         self.begin_probe(&profile)
     }
 
+    fn on_probe_timer(&mut self) -> Vec<Effect> {
+        if !self.monitoring || !matches!(&self.state, AppState::Connected { .. }) {
+            return Vec::new();
+        }
+
+        self.probe_in_flight = false;
+        match self.active_profile.clone() {
+            Some(profile) => self.begin_probe(&profile),
+            None => self.refresh_from_last_wifi(),
+        }
+    }
+
     fn on_credentials_changed(&mut self) -> Vec<Effect> {
         if !self.monitoring {
             return Vec::new();
@@ -684,18 +734,82 @@ impl StateMachine {
         }
     }
 
-    fn profile_for_ssid(&self, ssid: &str) -> Result<Option<Profile>, SetupReason> {
-        let mut matches = self
-            .profiles
-            .iter()
-            .filter(|profile| profile.matches_ssid(ssid));
-        let first = matches.next().cloned();
+    fn profile_for_snapshot(
+        &self,
+        snapshot: &WifiSnapshot,
+    ) -> Result<Option<ProfileMatch>, SetupReason> {
+        match snapshot.ssid.as_deref().filter(|ssid| !ssid.is_empty()) {
+            Some(ssid) => {
+                let mut matches = self
+                    .profiles
+                    .iter()
+                    .filter(|profile| profile.matches_ssid(ssid));
+                let first = matches.next().cloned();
 
-        if matches.next().is_some() {
-            return Err(SetupReason::AmbiguousProfile);
+                if matches.next().is_some() {
+                    return Err(SetupReason::AmbiguousProfile);
+                }
+
+                let Some(profile) = first else {
+                    return Ok(None);
+                };
+
+                self.ensure_provider_available(&profile)?;
+
+                // Plan rule: SSID matches the profile and the default gateway
+                // matches the configured portal host. A mismatch is a setup
+                // problem, never a reason to send credentials somewhere else.
+                if let (Some(expected), Some(actual)) =
+                    (profile_portal_host(&profile), snapshot.gateway)
+                {
+                    if expected != actual {
+                        return Err(SetupReason::GatewayMismatch);
+                    }
+                } else if profile_portal_host(&profile).is_some() && snapshot.gateway.is_none() {
+                    return Err(SetupReason::GatewayMismatch);
+                }
+
+                Ok(Some(ProfileMatch {
+                    profile,
+                    gateway_only: false,
+                }))
+            }
+            None => {
+                // Some drivers hide the SSID. Accept a gateway-only match, but
+                // only when exactly one enabled profile claims that gateway.
+                let Some(gateway) = snapshot.gateway else {
+                    return Ok(None);
+                };
+
+                let mut matches = self.profiles.iter().filter(|profile| {
+                    profile.enabled && profile_portal_host(profile) == Some(gateway)
+                });
+                let first = matches.next().cloned();
+
+                if matches.next().is_some() {
+                    return Err(SetupReason::AmbiguousProfile);
+                }
+
+                let Some(profile) = first else {
+                    return Ok(None);
+                };
+
+                self.ensure_provider_available(&profile)?;
+
+                Ok(Some(ProfileMatch {
+                    profile,
+                    gateway_only: true,
+                }))
+            }
         }
+    }
 
-        Ok(first)
+    fn ensure_provider_available(&self, profile: &Profile) -> Result<(), SetupReason> {
+        if self.providers.contains(&profile.provider) {
+            Ok(())
+        } else {
+            Err(SetupReason::MissingProvider)
+        }
     }
 
     fn begin_probe(&mut self, profile: &Profile) -> Vec<Effect> {
@@ -752,6 +866,18 @@ impl StateMachine {
     }
 }
 
+struct ProfileMatch {
+    profile: Profile,
+    gateway_only: bool,
+}
+
+fn profile_portal_host(profile: &Profile) -> Option<Ipv4Addr> {
+    profile
+        .provider_config
+        .get_str(PORTAL_HOST_KEY)
+        .and_then(|host| host.parse().ok())
+}
+
 fn recheck_ms(profile: &Profile) -> u64 {
     profile
         .recheck_seconds
@@ -759,10 +885,43 @@ fn recheck_ms(profile: &Profile) -> u64 {
         * 1000
 }
 
+/// Map a provider-detection result to a setup reason. `One` needs no setup;
+/// `Multiple` is never auto-picked.
+pub fn setup_reason_for_selection(selection: &ProviderSelection) -> Option<SetupReason> {
+    match selection {
+        ProviderSelection::One(_) => None,
+        ProviderSelection::Multiple(_) => Some(SetupReason::MultipleProviders),
+        ProviderSelection::None => Some(SetupReason::ProviderUnsure),
+    }
+}
+
 /// Bounded exponential backoff. Jitter is applied by the supervisor.
 pub fn backoff_ms(attempt: u32) -> u64 {
     const BASE: [u64; 5] = [10_000, 30_000, 120_000, 300_000, 600_000];
     BASE[(attempt.saturating_sub(1) as usize).min(BASE.len() - 1)]
+}
+
+/// Supervisor-level gate that guarantees at most one credential-bearing login
+/// is in flight, even if several "Log in now" actions arrive concurrently.
+#[derive(Debug, Default)]
+pub struct LoginGate {
+    in_flight: AtomicBool,
+}
+
+impl LoginGate {
+    pub fn try_begin(&self) -> bool {
+        self.in_flight
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+    }
+
+    pub fn finish(&self) {
+        self.in_flight.store(false, Ordering::Release);
+    }
+
+    pub fn is_in_flight(&self) -> bool {
+        self.in_flight.load(Ordering::Acquire)
+    }
 }
 
 #[cfg(test)]
@@ -773,13 +932,30 @@ mod tests {
     use proptest::prelude::*;
 
     fn profile() -> Profile {
+        let mut provider_config = serde_json::Map::new();
+        provider_config.insert("portalHost".to_string(), serde_json::json!("192.0.2.1"));
         Profile {
             id: "college".to_string(),
             name: "College Wi-Fi".to_string(),
             ssid: "COLLEGE_SSID".to_string(),
             provider: ProviderId::new("sophos").expect("valid provider id"),
-            provider_config: ProviderConfig::default(),
+            provider_config: ProviderConfig(provider_config),
             credential_ref: CredRef::new("college").expect("valid credential ref"),
+            recheck_seconds: 60,
+            enabled: true,
+        }
+    }
+
+    fn second_profile() -> Profile {
+        let mut provider_config = serde_json::Map::new();
+        provider_config.insert("portalHost".to_string(), serde_json::json!("192.0.2.2"));
+        Profile {
+            id: "lab".to_string(),
+            name: "Lab Wi-Fi".to_string(),
+            ssid: "LAB_SSID".to_string(),
+            provider: ProviderId::new("sophos").expect("valid provider id"),
+            provider_config: ProviderConfig(provider_config),
+            credential_ref: CredRef::new("lab").expect("valid credential ref"),
             recheck_seconds: 60,
             enabled: true,
         }
@@ -1033,6 +1209,221 @@ mod tests {
         assert_eq!(backoff_ms(99), 600_000);
     }
 
+    #[test]
+    fn gateway_mismatch_requires_setup_and_sends_nothing() {
+        let mut machine = machine();
+        machine.reduce(Event::UserStart);
+
+        let mut snapshot = snapshot("COLLEGE_SSID");
+        snapshot.gateway = Some("203.0.113.1".parse().expect("valid gateway"));
+        let effects = machine.reduce(Event::WifiChanged(WifiEvent::Changed(snapshot)));
+
+        assert!(matches!(
+            machine.state(),
+            AppState::NeedsSetup {
+                reason: SetupReason::GatewayMismatch
+            }
+        ));
+        assert!(!has_probe(&effects));
+        assert_eq!(count_login(&effects), 0);
+    }
+
+    #[test]
+    fn unreadable_ssid_can_match_by_gateway_with_a_warning() {
+        let mut machine = machine();
+        machine.reduce(Event::UserStart);
+
+        let mut snapshot = snapshot("COLLEGE_SSID");
+        snapshot.ssid = None;
+        let effects = machine.reduce(Event::WifiChanged(WifiEvent::Changed(snapshot)));
+
+        assert!(matches!(machine.state(), AppState::Probing { .. }));
+        assert!(has_probe(&effects));
+        assert!(effects.iter().any(|effect| matches!(
+            effect,
+            Effect::Log { message, .. } if message.as_str().contains("gateway only")
+        )));
+        assert_eq!(count_login(&effects), 0);
+    }
+
+    #[test]
+    fn unreadable_ssid_with_unknown_gateway_is_foreign() {
+        let mut machine = machine();
+        machine.reduce(Event::UserStart);
+
+        let mut snapshot = snapshot("COLLEGE_SSID");
+        snapshot.ssid = None;
+        snapshot.gateway = Some("203.0.113.9".parse().expect("valid gateway"));
+        let effects = machine.reduce(Event::WifiChanged(WifiEvent::Changed(snapshot)));
+
+        assert!(matches!(
+            machine.state(),
+            AppState::ForeignNetwork { ssid: None }
+        ));
+        assert!(!has_probe(&effects));
+        assert_eq!(count_login(&effects), 0);
+    }
+
+    #[test]
+    fn missing_provider_requires_setup_and_never_falls_through() {
+        let mut machine = StateMachine::with_providers(vec![profile()], Vec::new());
+        machine.reduce(Event::UserStart);
+
+        let effects = machine.reduce(Event::WifiChanged(WifiEvent::Changed(snapshot(
+            "COLLEGE_SSID",
+        ))));
+
+        assert!(matches!(
+            machine.state(),
+            AppState::NeedsSetup {
+                reason: SetupReason::MissingProvider
+            }
+        ));
+        assert!(!has_probe(&effects));
+        assert_eq!(count_login(&effects), 0);
+    }
+
+    #[test]
+    fn two_matching_providers_never_auto_pick() {
+        let selection = konneva_provider_api::select_detected_provider([
+            (
+                ProviderId::new("sophos").expect("valid id"),
+                konneva_provider_api::DetectVerdict::Match,
+            ),
+            (
+                ProviderId::new("other").expect("valid id"),
+                konneva_provider_api::DetectVerdict::Match,
+            ),
+        ]);
+
+        assert!(matches!(selection, ProviderSelection::Multiple(_)));
+        assert_eq!(
+            setup_reason_for_selection(&selection),
+            Some(SetupReason::MultipleProviders)
+        );
+    }
+
+    #[test]
+    fn profile_switch_during_login_cancels_and_probes_the_new_profile() {
+        let mut machine = StateMachine::new(vec![profile(), second_profile()]);
+        machine.reduce(Event::UserStart);
+        machine.reduce(Event::WifiChanged(WifiEvent::Changed(snapshot(
+            "COLLEGE_SSID",
+        ))));
+        machine.reduce(Event::ProbeFinished(ProbeClass::PortalIntercept));
+        assert!(machine.login_in_flight());
+
+        let mut lab = snapshot("LAB_SSID");
+        lab.gateway = Some("192.0.2.2".parse().expect("valid gateway"));
+        let effects = machine.reduce(Event::WifiChanged(WifiEvent::Changed(lab)));
+
+        assert!(matches!(
+            machine.state(),
+            AppState::Probing { profile_id } if profile_id == "lab"
+        ));
+        assert!(!machine.login_in_flight());
+        assert!(
+            effects
+                .iter()
+                .any(|effect| matches!(effect, Effect::CancelInFlight))
+        );
+        assert!(has_probe(&effects));
+        assert_eq!(count_login(&effects), 0);
+    }
+
+    #[test]
+    fn session_expiry_reprobes_and_logs_in_again() {
+        let mut machine = machine();
+        start_and_connect(&mut machine);
+        machine.reduce(Event::ProbeFinished(ProbeClass::Internet));
+        assert!(matches!(machine.state(), AppState::Connected { .. }));
+
+        let effects = machine.reduce(Event::ProbeTimerFired);
+        assert!(matches!(machine.state(), AppState::Probing { .. }));
+        assert!(has_probe(&effects));
+
+        let effects = machine.reduce(Event::ProbeFinished(ProbeClass::PortalIntercept));
+        assert_eq!(count_login(&effects), 1);
+
+        machine.reduce(Event::LoginFinished(LoginResult::Success));
+        assert!(matches!(machine.state(), AppState::Connected { .. }));
+    }
+
+    #[test]
+    fn internet_return_after_backoff_reconnects() {
+        let mut machine = machine();
+        start_and_connect(&mut machine);
+
+        machine.reduce(Event::ProbeFinished(ProbeClass::NoInternet));
+        assert!(matches!(machine.state(), AppState::Backoff { .. }));
+
+        let effects = machine.reduce(Event::RetryTimerFired);
+        assert!(has_probe(&effects));
+
+        let effects = machine.reduce(Event::ProbeFinished(ProbeClass::Internet));
+        assert!(matches!(machine.state(), AppState::Connected { .. }));
+        assert_eq!(count_login(&effects), 0);
+    }
+
+    #[test]
+    fn resume_and_reconnect_restart_with_a_probe() {
+        let mut machine = machine();
+        start_and_connect(&mut machine);
+        machine.reduce(Event::ProbeFinished(ProbeClass::Internet));
+
+        let effects = machine.reduce(Event::Resume);
+        assert!(has_probe(&effects));
+
+        machine.reduce(Event::WifiChanged(WifiEvent::Disconnected));
+        assert!(matches!(machine.state(), AppState::Disconnected));
+        assert!(!machine.login_in_flight());
+
+        let effects = machine.reduce(Event::WifiChanged(WifiEvent::Changed(snapshot(
+            "COLLEGE_SSID",
+        ))));
+        assert!(has_probe(&effects));
+        assert!(matches!(machine.state(), AppState::Probing { .. }));
+    }
+
+    #[test]
+    fn fifty_concurrent_login_now_actions_yield_one_login_permit() {
+        use std::sync::Arc;
+        use std::sync::atomic::AtomicUsize;
+
+        let gate = Arc::new(LoginGate::default());
+        let wins = Arc::new(AtomicUsize::new(0));
+        let start = Arc::new(std::sync::Barrier::new(50));
+        let attempted = Arc::new(std::sync::Barrier::new(50));
+        let mut handles = Vec::new();
+
+        for _ in 0..50 {
+            let gate = gate.clone();
+            let wins = wins.clone();
+            let start = start.clone();
+            let attempted = attempted.clone();
+            handles.push(std::thread::spawn(move || {
+                start.wait();
+                let won = gate.try_begin();
+                if won {
+                    wins.fetch_add(1, Ordering::SeqCst);
+                }
+                // Hold the permit until every thread has attempted, otherwise
+                // the winner finishes and later threads legitimately acquire it.
+                attempted.wait();
+                if won {
+                    gate.finish();
+                }
+            }));
+        }
+
+        for handle in handles {
+            handle.join().expect("worker should not panic");
+        }
+
+        assert_eq!(wins.load(Ordering::SeqCst), 1);
+        assert!(!gate.is_in_flight());
+    }
+
     fn event_strategy() -> impl Strategy<Value = Event> {
         prop_oneof![
             Just(Event::UserStart),
@@ -1046,6 +1437,7 @@ mod tests {
             Just(Event::ProbeFinished(ProbeClass::PortalIntercept)),
             Just(Event::ProbeFinished(ProbeClass::NoInternet)),
             Just(Event::ProbeFinished(ProbeClass::Unknown)),
+            Just(Event::ProbeTimerFired),
             Just(Event::LoginFinished(LoginResult::Success)),
             Just(Event::LoginFinished(LoginResult::AlreadyAuthenticated)),
             Just(Event::LoginFinished(LoginResult::InvalidCredentials)),
@@ -1068,13 +1460,16 @@ mod tests {
 
     proptest! {
         #[test]
-        fn reducer_never_double_logs_or_logs_from_forbidden_states(
-            events in proptest::collection::vec(event_strategy(), 1..60)
+        fn reducer_upholds_seven_invariants(
+            events in proptest::collection::vec(event_strategy(), 1..80)
         ) {
             let mut machine = machine();
+            let mut portal_ready = false;
 
             for event in events {
+                let was_monitoring = machine.is_monitoring();
                 let was_login_in_flight = machine.login_in_flight();
+                let was_auto_login_allowed = machine.auto_login_allowed();
                 let before_forbidden = matches!(
                     machine.state(),
                     AppState::Stopped
@@ -1084,17 +1479,76 @@ mod tests {
                         | AppState::AuthFailed { .. }
                         | AppState::Error { .. }
                 );
+                let before_stopped = matches!(machine.state(), AppState::Stopped);
+                let before_auth_failed = matches!(machine.state(), AppState::AuthFailed { .. });
+                let is_start = matches!(event, Event::UserStart);
+                let portal_this_event =
+                    matches!(event, Event::ProbeFinished(ProbeClass::PortalIntercept));
+                let transient_finish =
+                    matches!(event, Event::LoginFinished(LoginResult::Transient(_)));
 
-                let effects = machine.reduce(event);
+                let effects = machine.reduce(event.clone());
+
                 let logins = effects.iter()
                     .filter(|effect| matches!(effect, Effect::Login { .. }))
                     .count();
+                let probes = effects.iter()
+                    .filter(|effect| matches!(effect, Effect::Probe { .. }))
+                    .count();
+                let retries = effects.iter()
+                    .filter(|effect| matches!(effect, Effect::ScheduleRetry { .. }))
+                    .count();
+                let cancels = effects.iter()
+                    .filter(|effect| matches!(effect, Effect::CancelInFlight))
+                    .count();
 
+                // 1. No login from a forbidden state.
+                // 2. At most one login, never while another is in flight.
                 prop_assert!(logins <= 1, "at most one login per event");
                 if logins > 0 {
-                    prop_assert!(!was_login_in_flight, "no login while one is in flight");
-                    prop_assert!(!before_forbidden, "no login from a forbidden state");
+                    prop_assert!(!was_login_in_flight, "login while one is in flight");
+                    prop_assert!(!before_forbidden, "login from a forbidden state");
+                    // 5. Every automatic login follows a portal probe.
+                    prop_assert!(
+                        portal_ready || portal_this_event,
+                        "login without a PortalIntercept probe"
+                    );
+                    // 3. No automatic login after a permanent failure until
+                    //    credentials change, the user acts, or the network
+                    //    profile changes.
+                    prop_assert!(
+                        was_auto_login_allowed,
+                        "automatic login while auto-login was paused"
+                    );
                 }
+
+                // 4. Stopped emits no probe or login.
+                if before_stopped && !is_start {
+                    prop_assert_eq!(probes, 0);
+                    prop_assert_eq!(logins, 0);
+                }
+
+                // 7. Retries only follow transient failures.
+                if retries > 0 {
+                    prop_assert!(transient_finish, "retry scheduled for a non-transient result");
+                }
+                if before_auth_failed && matches!(event, Event::RetryTimerFired) {
+                    prop_assert_eq!(retries, 0);
+                    prop_assert_eq!(probes, 0);
+                }
+
+                // 6. A profile/network change cancels in-flight work.
+                if was_monitoring
+                    && matches!(
+                        event,
+                        Event::WifiChanged(_) | Event::ProfilesChanged(_) | Event::Resume
+                    )
+                {
+                    prop_assert!(cancels > 0, "network/profile change did not cancel");
+                    prop_assert!(!machine.login_in_flight());
+                }
+
+                portal_ready = portal_this_event;
             }
         }
     }

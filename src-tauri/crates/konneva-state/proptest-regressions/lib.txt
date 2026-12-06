@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc cdd4e28191d5e62f35730f1b4e1a091b0974d8ba318c4676ccd8aa15b58750ff # shrinks to events = [UserStart, LoginFinished(InvalidCredentials), WifiChanged(Changed(WifiSnapshot { ssid: Some("COLLEGE_SSID"), ipv4: Some(192.0.2.10), gateway: Some(192.0.2.1), interface: "wlan0", is_default_route: true })), ProbeFinished(PortalIntercept)]
+cc ca397a86da71ebf34369c4c2039d2435bdcfdb575c33b5157482bae2f55c714b # shrinks to events = [UserStart, WifiChanged(Changed(WifiSnapshot { ssid: Some("COLLEGE_SSID"), ipv4: Some(192.0.2.10), gateway: Some(192.0.2.1), interface: "wlan0", is_default_route: true })), Resume, UserStart, ProbeFinished(Unknown), Resume, ProbeFinished(NoInternet), RetryTimerFired]

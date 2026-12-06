@@ -7,13 +7,17 @@ use std::path::PathBuf;
 
 use konneva_provider_api::{LoginResult, TransientReason};
 use konneva_state::{AppState, Effect, Event, StateMachine, WifiEvent};
-use konneva_types::{ProbeClass, Profile, SafeMsg, WifiSnapshot};
+use konneva_types::{ProbeClass, Profile, ProviderId, SafeMsg, WifiSnapshot};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
 struct Scenario {
     name: String,
     profile: Profile,
+    #[serde(default)]
+    profiles: Vec<Profile>,
+    #[serde(default)]
+    providers: Option<Vec<String>>,
     events: Vec<ScenarioEvent>,
     expect: Expect,
 }
@@ -27,6 +31,7 @@ enum ScenarioEvent {
     WifiAvailable { ssid: String, gateway: String },
     WifiDisconnected,
     ProbeResult { result: String },
+    ProbeTimerFired,
     LoginResult { result: String },
     RetryTimerFired,
     CredentialsChanged,
@@ -89,6 +94,7 @@ fn to_event(event: ScenarioEvent) -> Event {
         }
         ScenarioEvent::WifiDisconnected => Event::WifiChanged(WifiEvent::Disconnected),
         ScenarioEvent::ProbeResult { result } => Event::ProbeFinished(parse_probe_class(&result)),
+        ScenarioEvent::ProbeTimerFired => Event::ProbeTimerFired,
         ScenarioEvent::LoginResult { result } => Event::LoginFinished(parse_login_result(&result)),
         ScenarioEvent::RetryTimerFired => Event::RetryTimerFired,
         ScenarioEvent::CredentialsChanged => Event::CredentialsChanged,
@@ -114,7 +120,20 @@ fn state_name(state: &AppState) -> &'static str {
 }
 
 fn run_scenario(scenario: &Scenario) {
-    let mut machine = StateMachine::new(vec![scenario.profile.clone()]);
+    let profiles = if scenario.profiles.is_empty() {
+        vec![scenario.profile.clone()]
+    } else {
+        scenario.profiles.clone()
+    };
+    let mut machine = match &scenario.providers {
+        Some(ids) => StateMachine::with_providers(
+            profiles,
+            ids.iter()
+                .map(|id| ProviderId::new(id).expect("valid provider id"))
+                .collect(),
+        ),
+        None => StateMachine::new(profiles),
+    };
 
     // Scenarios describe a monitoring session. The start is not counted.
     let _ = machine.reduce(Event::UserStart);

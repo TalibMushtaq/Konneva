@@ -12,8 +12,11 @@ use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use konneva_provider_api::PortalHttp;
-use konneva_types::{HttpError, HttpObservation, ProbeObservation, SecretForm, WifiSnapshot};
+use konneva_provider_api::{LoginContext, LoginResult, PortalHttp, PortalProvider};
+use konneva_types::{
+    Credentials, HttpError, HttpObservation, ProbeObservation, ProviderConfig, SecretForm,
+    WifiSnapshot,
+};
 use url::Url;
 
 /// A complete Wi-Fi snapshot with documentation-range addresses.
@@ -109,6 +112,45 @@ impl PortalHttp for RecordingHttp {
     async fn post_form(&self, url: Url, _form: SecretForm) -> Result<HttpObservation, HttpError> {
         self.next("POST", url)
     }
+}
+
+/// Run the shared parts of the provider contract for one login attempt.
+///
+/// The helper asserts that the provider's guard rules cannot weaken the central
+/// guard and that exactly one credential-bearing POST is made. Provider crates
+/// still assert the expected [`LoginResult`] for their own fixtures.
+pub async fn run_single_login_contract(
+    provider: &dyn PortalProvider,
+    config: ProviderConfig,
+    snapshot: WifiSnapshot,
+    portal_url: Url,
+    now_ms: u64,
+    credentials: &Credentials,
+    response: HttpObservation,
+) -> (LoginResult, RecordingHttp) {
+    let violations = provider.guard_rules(&config).hard_rule_violations();
+    assert!(
+        violations.is_empty(),
+        "provider guard rules weaken the hard rules: {violations:?}"
+    );
+
+    let http = RecordingHttp::default().with_response(response);
+    let context = LoginContext {
+        config,
+        snapshot,
+        portal_url,
+        http: Arc::new(http.clone()),
+        now_ms,
+    };
+
+    let result = provider.login(&context, credentials).await;
+    assert_eq!(
+        http.post_count(),
+        1,
+        "provider must make exactly one credential-bearing POST per login"
+    );
+
+    (result, http)
 }
 
 #[cfg(test)]

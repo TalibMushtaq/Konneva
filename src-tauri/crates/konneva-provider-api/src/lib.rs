@@ -93,6 +93,89 @@ impl GuardRules {
             require_private_ipv4_for_http: true,
         }
     }
+
+    /// Check that a provider's rules cannot weaken the central guard.
+    ///
+    /// The HTTP client still enforces these at request time; this method lets
+    /// tests fail loudly if a provider tries to allow a public host, a
+    /// non-HTTP(S) scheme, a wildcard, or plaintext HTTP without the private
+    /// IPv4 requirement.
+    pub fn hard_rule_violations(&self) -> Vec<&'static str> {
+        let mut violations = Vec::new();
+
+        if self.allowed_schemes.is_empty() {
+            violations.push("no scheme is allowed");
+        }
+        for scheme in &self.allowed_schemes {
+            if !matches!(scheme.as_str(), "http" | "https") {
+                violations.push("only http and https may be allowed");
+            }
+        }
+
+        if !self.require_private_ipv4_for_http {
+            violations.push("plaintext HTTP must require a private IPv4 host");
+        }
+
+        if self.allowed_hosts.is_empty() {
+            violations.push("no host is allowed");
+        }
+        for host in &self.allowed_hosts {
+            if host.trim().is_empty() || host == "*" || host.contains('*') {
+                violations.push("wildcard or empty host is not allowed");
+            }
+        }
+
+        if self.allowed_ports.is_empty() || self.allowed_ports.contains(&0) {
+            violations.push("ports must be non-empty and non-zero");
+        }
+
+        if self.allowed_path_prefixes.is_empty() {
+            violations.push("no path prefix is allowed");
+        }
+        for path in &self.allowed_path_prefixes {
+            if !path.starts_with('/')
+                || path.contains('?')
+                || path.contains('#')
+                || path.contains("..")
+            {
+                violations.push("path prefixes must be simple absolute paths");
+            }
+        }
+
+        violations
+    }
+}
+
+/// Result of checking every compiled-in provider against a probe.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProviderSelection {
+    None,
+    One(ProviderId),
+    Multiple(Vec<ProviderId>),
+}
+
+/// Select a provider from detection verdicts without silently picking one.
+///
+/// A caller maps `Multiple` to `NeedsSetup(MultipleProviders)`; this helper is
+/// deliberately independent of the state machine so the future Android app can
+/// share the same rule.
+pub fn select_detected_provider(
+    detections: impl IntoIterator<Item = (ProviderId, DetectVerdict)>,
+) -> ProviderSelection {
+    let mut matches: Vec<ProviderId> = detections
+        .into_iter()
+        .filter(|(_, verdict)| *verdict == DetectVerdict::Match)
+        .map(|(id, _)| id)
+        .collect();
+
+    match matches.len() {
+        0 => ProviderSelection::None,
+        1 => ProviderSelection::One(matches.remove(0)),
+        _ => {
+            matches.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+            ProviderSelection::Multiple(matches)
+        }
+    }
 }
 
 #[derive(Debug, Error)]
@@ -189,6 +272,56 @@ mod tests {
         assert_ne!(
             LoginResult::InvalidCredentials,
             LoginResult::Transient(TransientReason::Timeout)
+        );
+    }
+
+    #[test]
+    fn safe_http_rules_pass_the_hard_rule_check() {
+        let rules = GuardRules::http("192.0.2.1", 8090, "/login.xml");
+        assert!(rules.hard_rule_violations().is_empty());
+    }
+
+    #[test]
+    fn weakened_provider_rules_are_reported() {
+        let rules = GuardRules {
+            allowed_schemes: vec!["http".to_string(), "ftp".to_string()],
+            allowed_hosts: vec!["*".to_string()],
+            allowed_ports: vec![0],
+            allowed_path_prefixes: vec!["../etc/passwd".to_string()],
+            require_private_ipv4_for_http: false,
+        };
+
+        let violations = rules.hard_rule_violations();
+        assert!(violations.len() >= 5, "{violations:?}");
+    }
+
+    #[test]
+    fn provider_selection_never_auto_picks_between_two_matches() {
+        let sophos = ProviderId::new("sophos").expect("valid id");
+        let other = ProviderId::new("other").expect("valid id");
+
+        assert_eq!(
+            select_detected_provider([
+                (sophos.clone(), DetectVerdict::Match),
+                (other.clone(), DetectVerdict::Match),
+            ]),
+            ProviderSelection::Multiple(vec![other, sophos])
+        );
+
+        assert_eq!(
+            select_detected_provider([(
+                ProviderId::new("sophos").expect("valid id"),
+                DetectVerdict::Match
+            )]),
+            ProviderSelection::One(ProviderId::new("sophos").expect("valid id"))
+        );
+
+        assert_eq!(
+            select_detected_provider([(
+                ProviderId::new("sophos").expect("valid id"),
+                DetectVerdict::Unsure
+            )]),
+            ProviderSelection::None
         );
     }
 }

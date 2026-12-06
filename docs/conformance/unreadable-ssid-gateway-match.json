@@ -1,0 +1,26 @@
+{
+  "name": "unreadable-ssid-gateway-match",
+  "provider": "sophos",
+  "profile": {
+    "id": "college",
+    "name": "College Wi-Fi",
+    "ssid": "COLLEGE_SSID",
+    "provider": "sophos",
+    "providerConfig": {
+      "portalHost": "192.0.2.1",
+      "portalPort": 8090
+    },
+    "credentialRef": "college",
+    "recheckSeconds": 60,
+    "enabled": true
+  },
+  "hasCredentials": true,
+  "events": [
+    { "type": "WifiAvailable", "ssid": "", "gateway": "192.0.2.1" }
+  ],
+  "expect": {
+    "finalState": "Probing",
+    "loginEffectsEmitted": 0,
+    "probeEffectsEmitted": 1
+  }
+}

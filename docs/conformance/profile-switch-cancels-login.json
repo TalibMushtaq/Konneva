@@ -1,0 +1,56 @@
+{
+  "name": "profile-switch-cancels-login",
+  "provider": "sophos",
+  "profile": {
+    "id": "college",
+    "name": "College Wi-Fi",
+    "ssid": "COLLEGE_SSID",
+    "provider": "sophos",
+    "providerConfig": {
+      "portalHost": "192.0.2.1",
+      "portalPort": 8090
+    },
+    "credentialRef": "college",
+    "recheckSeconds": 60,
+    "enabled": true
+  },
+  "profiles": [
+    {
+      "id": "college",
+      "name": "College Wi-Fi",
+      "ssid": "COLLEGE_SSID",
+      "provider": "sophos",
+      "providerConfig": {
+        "portalHost": "192.0.2.1",
+        "portalPort": 8090
+      },
+      "credentialRef": "college",
+      "recheckSeconds": 60,
+      "enabled": true
+    },
+    {
+      "id": "lab",
+      "name": "Lab Wi-Fi",
+      "ssid": "LAB_SSID",
+      "provider": "sophos",
+      "providerConfig": {
+        "portalHost": "192.0.2.2",
+        "portalPort": 8090
+      },
+      "credentialRef": "lab",
+      "recheckSeconds": 60,
+      "enabled": true
+    }
+  ],
+  "hasCredentials": true,
+  "events": [
+    { "type": "WifiAvailable", "ssid": "COLLEGE_SSID", "gateway": "192.0.2.1" },
+    { "type": "ProbeResult", "result": "PortalIntercept" },
+    { "type": "WifiAvailable", "ssid": "LAB_SSID", "gateway": "192.0.2.2" }
+  ],
+  "expect": {
+    "finalState": "Probing",
+    "loginEffectsEmitted": 1,
+    "probeEffectsEmitted": 2
+  }
+}

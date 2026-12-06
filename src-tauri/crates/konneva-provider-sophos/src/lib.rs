@@ -143,12 +143,26 @@ impl PortalProvider for SophosProvider {
             return LoginResult::Unexpected(SafeMsg::new("unexpected Sophos HTTP status"));
         }
 
-        match parse_status(&observation.body_text()) {
-            Some(status) if status.eq_ignore_ascii_case("LIVE") => LoginResult::Success,
-            Some(status) if status.eq_ignore_ascii_case("LOGIN") => LoginResult::InvalidCredentials,
-            Some(status) if status.eq_ignore_ascii_case("CHALLENGE") => LoginResult::Unexpected(
-                SafeMsg::new("portal requires a challenge/OTP; v1 does not automate this"),
-            ),
+        match parse_response(&observation.body_text()) {
+            Some(response) if response.status.eq_ignore_ascii_case("LIVE") => {
+                if response
+                    .message
+                    .as_deref()
+                    .is_some_and(|message| message.to_ascii_lowercase().contains("already"))
+                {
+                    LoginResult::AlreadyAuthenticated
+                } else {
+                    LoginResult::Success
+                }
+            }
+            Some(response) if response.status.eq_ignore_ascii_case("LOGIN") => {
+                classify_login_failure(response.message.as_deref())
+            }
+            Some(response) if response.status.eq_ignore_ascii_case("CHALLENGE") => {
+                LoginResult::Unexpected(SafeMsg::new(
+                    "portal requires a challenge/OTP; v1 does not automate this",
+                ))
+            }
             Some(_) => LoginResult::Unexpected(SafeMsg::new("unknown Sophos login status")),
             None => {
                 LoginResult::Unexpected(SafeMsg::new("Sophos login response had no status element"))
@@ -202,16 +216,58 @@ fn config_path(config: &ProviderConfig) -> Result<String, ConfigError> {
     Ok(path)
 }
 
-fn parse_status(body: &str) -> Option<String> {
+#[derive(Debug, PartialEq, Eq)]
+struct PortalResponse {
+    status: String,
+    message: Option<String>,
+}
+
+fn parse_response(body: &str) -> Option<PortalResponse> {
     let document = roxmltree::Document::parse(body).ok()?;
     let status = document
         .descendants()
         .find(|node| node.is_element() && node.tag_name().name().eq_ignore_ascii_case("status"))?;
-    let text = status.text()?.trim();
-    if text.is_empty() {
-        None
+    let status_text = status.text()?.trim();
+    if status_text.is_empty() {
+        return None;
+    }
+
+    let message = document
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name().eq_ignore_ascii_case("message"))
+        .and_then(|node| node.text())
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty());
+
+    Some(PortalResponse {
+        status: status_text.to_string(),
+        message,
+    })
+}
+
+/// Sophos returns `LOGIN` for every rejected credential flow. The message is
+/// the only way to tell a plain bad password from a session/data limit until
+/// the real limit shapes are captured. All three results are permanent, so a
+/// misclassification still cannot trigger an automatic retry.
+fn classify_login_failure(message: Option<&str>) -> LoginResult {
+    let message = message.unwrap_or("").to_ascii_lowercase();
+
+    if message.contains("maximum login limit")
+        || message.contains("session limit")
+        || (message.contains("concurrent") && message.contains("limit"))
+    {
+        LoginResult::SessionLimitReached
+    } else if message.contains("data transfer")
+        || message.contains("data limit")
+        || message.contains("data usage")
+        || message.contains("usage limit")
+        || message.contains("fair usage")
+    {
+        LoginResult::AccountBlocked(SafeMsg::new(
+            "portal says the account is over its data/usage limit",
+        ))
     } else {
-        Some(text.to_string())
+        LoginResult::InvalidCredentials
     }
 }
 
@@ -293,7 +349,7 @@ mod tests {
 
     use http::HeaderMap;
     use konneva_provider_api::PortalHttp;
-    use konneva_types::{ExposeSecret, HttpObservation, ProviderConfig, WifiSnapshot};
+    use konneva_types::{ExposeSecret, HttpError, HttpObservation, ProviderConfig, WifiSnapshot};
     use serde_json::json;
 
     fn config() -> ProviderConfig {
@@ -399,6 +455,35 @@ mod tests {
         env!("CARGO_MANIFEST_DIR"),
         "/../../../docs/fixtures/sophos/captured/login-page-reduced.html"
     ));
+    const SYNTHETIC_SESSION_LIMIT: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../docs/fixtures/sophos/synthetic/login-session-limit.xml"
+    ));
+    const SYNTHETIC_DATA_LIMIT: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../docs/fixtures/sophos/synthetic/login-data-limit.xml"
+    ));
+    const SYNTHETIC_ALREADY_AUTHENTICATED: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../docs/fixtures/sophos/synthetic/login-already-authenticated.xml"
+    ));
+    const SYNTHETIC_EXPIRED_SESSION: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../docs/fixtures/sophos/synthetic/login-expired-session.xml"
+    ));
+    const SYNTHETIC_MALFORMED: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../docs/fixtures/sophos/synthetic/login-malformed.xml"
+    ));
+    const SYNTHETIC_UNEXPECTED_STATUS: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../docs/fixtures/sophos/synthetic/login-unexpected-status.xml"
+    ));
+
+    async fn login_with_body(body: &str) -> LoginResult {
+        let http = Arc::new(MockHttp::new(Ok(observation(body, 200))));
+        SophosProvider.login(&context(http), &credentials()).await
+    }
 
     #[test]
     fn detects_the_captured_portal_page() {
@@ -520,6 +605,102 @@ mod tests {
         let result = SophosProvider.login(&context(http), &credentials()).await;
 
         assert!(matches!(result, LoginResult::Unexpected(_)));
+    }
+
+    #[tokio::test]
+    async fn already_authenticated_maps_to_already_authenticated() {
+        let result = login_with_body(SYNTHETIC_ALREADY_AUTHENTICATED).await;
+        assert_eq!(result, LoginResult::AlreadyAuthenticated);
+    }
+
+    #[tokio::test]
+    async fn expired_session_is_a_permanent_credential_failure() {
+        let result = login_with_body(SYNTHETIC_EXPIRED_SESSION).await;
+        assert_eq!(result, LoginResult::InvalidCredentials);
+    }
+
+    #[tokio::test]
+    async fn session_limit_message_maps_to_permanent_session_limit() {
+        let result = login_with_body(SYNTHETIC_SESSION_LIMIT).await;
+        assert_eq!(result, LoginResult::SessionLimitReached);
+    }
+
+    #[tokio::test]
+    async fn data_limit_message_maps_to_blocked() {
+        let result = login_with_body(SYNTHETIC_DATA_LIMIT).await;
+        assert!(matches!(result, LoginResult::AccountBlocked(_)));
+    }
+
+    #[tokio::test]
+    async fn malformed_xml_is_unexpected() {
+        let result = login_with_body(SYNTHETIC_MALFORMED).await;
+        assert!(matches!(result, LoginResult::Unexpected(_)));
+    }
+
+    #[tokio::test]
+    async fn unknown_status_is_unexpected() {
+        let result = login_with_body(SYNTHETIC_UNEXPECTED_STATUS).await;
+        assert!(matches!(result, LoginResult::Unexpected(_)));
+    }
+
+    #[tokio::test]
+    async fn redirect_block_is_unexpected_and_not_followed() {
+        let http = Arc::new(MockHttp::new(Err(HttpError::Blocked(SafeMsg::new(
+            "redirect refused by the credential guard",
+        )))));
+        let result = SophosProvider.login(&context(http), &credentials()).await;
+        assert!(matches!(result, LoginResult::Unexpected(_)));
+    }
+
+    #[tokio::test]
+    async fn connection_refused_is_transient_connect() {
+        let http = Arc::new(MockHttp::new(Err(HttpError::Connect)));
+        let result = SophosProvider.login(&context(http), &credentials()).await;
+        assert_eq!(result, LoginResult::Transient(TransientReason::Connect));
+    }
+
+    #[tokio::test]
+    async fn oversized_response_is_not_dumped() {
+        let http = Arc::new(MockHttp::new(Err(HttpError::TooLarge)));
+        let result = SophosProvider.login(&context(http), &credentials()).await;
+        assert!(matches!(result, LoginResult::Unexpected(_)));
+    }
+
+    #[tokio::test]
+    async fn provider_never_echoes_a_response_body_sentinel() {
+        let body = "<requestresponse><status><![CDATA[UNKNOWN_STATE]]></status><message><![CDATA[ROGUE_BODY_SENTINEL]]></message></requestresponse>";
+        let result = login_with_body(body).await;
+
+        assert!(!format!("{result:?}").contains("ROGUE_BODY_SENTINEL"));
+    }
+
+    #[tokio::test]
+    async fn shared_contract_success_makes_one_post_with_no_preflight_get() {
+        let (result, http) = konneva_testkit::run_single_login_contract(
+            &SophosProvider,
+            config(),
+            WifiSnapshot::default(),
+            Url::parse("http://10.0.0.1:8090/").expect("valid URL"),
+            1_700_000_000_000,
+            &credentials(),
+            observation(LIVE_XML, 200),
+        )
+        .await;
+
+        assert_eq!(result, LoginResult::Success);
+        let calls = http.calls();
+        assert_eq!(calls.len(), 1, "no cookie/CSRF preflight should be needed");
+        assert_eq!(calls[0].0, "POST");
+    }
+
+    #[test]
+    fn guard_rules_cannot_weaken_the_hard_rules() {
+        assert!(
+            SophosProvider
+                .guard_rules(&config())
+                .hard_rule_violations()
+                .is_empty()
+        );
     }
 
     #[test]

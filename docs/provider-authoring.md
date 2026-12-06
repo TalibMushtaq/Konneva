@@ -43,7 +43,10 @@ Providers receive `LoginContext` and `&Credentials` only after the guard passes.
 2. Depend on `konneva-provider-api` and `konneva-types`; do not depend on Tauri, the vault or the UI.
 3. Implement `PortalProvider`.
 4. Register it in the compiled-in registry (added with the app shell).
-5. Run the shared contract suite against its fixtures.
+5. Run the shared contract suite against its fixtures:
+   - `konneva_testkit::run_single_login_contract` asserts one credential-bearing POST and that `guard_rules` do not weaken the hard rules.
+   - `GuardRules::hard_rule_violations` is also callable directly in a unit test.
+   - Add provider-specific fixture tests for every response class in `docs/protocol-<provider>.md`.
 6. Add conformance scenarios if the provider changes shared behaviour.
 7. Run a live test on that network and add a `docs/device-test-log.md` row.
 8. Only then list it as supported in the README.

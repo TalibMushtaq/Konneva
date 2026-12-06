@@ -30,22 +30,66 @@
 ## Current core test areas
 
 - Credential `Debug`/`Display` redaction.
-- Profile/config parsing and SSID matching.
+- Profile/config parsing, SSID matching, gateway matching and gateway-only fallback when the SSID is unreadable.
 - Provider ID validation and typed provider config.
-- URL/header redaction.
-- Reducer: internet/no login, portal/one login, invalid credentials/no retry, session limit/no retry, transient backoff, foreign SSID, stop/cancel, keyring lock/recovery, profile changes.
-- Property test: no double login, no login from forbidden states.
+- URL/header/key-value/email redaction, sentinel values, `tracing` formatter wrapper and log rotation.
+- Reducer: internet/no login, portal/one login, invalid credentials/no retry, session limit/no retry, transient backoff, foreign SSID, gateway mismatch, missing provider, stop/cancel, keyring lock/recovery, profile/network changes, session-expiry re-probe, resume and reconnect.
+- Property tests: all seven reducer invariants over random event sequences.
+- 50-thread login gate: exactly one permit is issued.
 - Guarded HTTP client: allowed GET/POST, redirect refusal, public HTTP host refusal, wrong host/port/path, URL userinfo, credential-bearing query refusal, timeout and response-size cap.
 - Vault: memory-only session round-trip, credential encode/decode, missing entries, typed error statuses. The real OS keyring round-trip is an ignored test and must be run on a desktop session.
-- Conformance: shared JSON scenarios replayed against the reducer (`cargo test -p konneva-state --test conformance`).
-- Sophos provider: detection, config validation, request shape, `LIVE` success, `LOGIN` invalid, `CHALLENGE`, CDATA status, HTTP 500, timeout and unexpected HTML.
+- Conformance: 13 shared JSON scenarios replayed against the reducer, including profile switch during login, gateway mismatch, unreadable SSID, session expiry and missing provider.
+- Sophos provider: 23 tests covering detection, config/guard rules, request shape, success, invalid, expired, already-authenticated, session limit, data limit (generic), challenge, CDATA, malformed XML, unknown status, HTTP 500, timeout, connection refused, redirect, oversized response, body-leak sentinel and the shared single-POST contract.
+- Synthetic portal: a real guarded HTTP request against the local Python mock covers success, invalid, session limit, data limit and unexpected HTML.
 - Linux Wi-Fi monitor: `nmcli` terse parsing, escaped colons, SSID/IP/gateway/default-route extraction, and source-address TCP preflight. The live `nmcli` snapshot is an ignored desktop test and passed on Omarchy/NetworkManager.
+
+## Phase 1 portal scenario coverage
+
+| # | Scenario | Evidence |
+|---|---|---|
+| 1 | Successful GET/detection | `detects_the_captured_portal_page` |
+| 2 | Successful POST login | `success_sends_exactly_one_expected_form`, `shared_contract_success_makes_one_post_with_no_preflight_get` |
+| 3 | Invalid credentials, zero retries | `login_status_maps_to_invalid_credentials`, `invalid_credentials_never_retry_automatically` |
+| 4 | Expired session | `expired_session_is_a_permanent_credential_failure`, `session_expiry_reprobes_and_logs_in_again`, `session-expiry-recovery.json` |
+| 5 | Missing cookies/CSRF | `shared_contract_success_makes_one_post_with_no_preflight_get` |
+| 6 | Unexpected HTML | `unexpected_html_is_not_retried` |
+| 7 | HTTP 500 | `http_500_is_transient` |
+| 8 | Timeout | `timeout_is_transient` |
+| 9 | Connection refused | `connection_refused_is_transient_connect` |
+| 10 | Redirect to another host | `redirect_block_is_unexpected_and_not_followed` |
+| 11 | Already authenticated | `already_authenticated_maps_to_already_authenticated` |
+| 12 | Oversized response | `oversized_response_is_not_dumped` |
+| 13 | Malformed XML | `malformed_xml_is_unexpected` |
+| 14 | Session limit | `session_limit_message_maps_to_permanent_session_limit`, `session-limit-never-retries.json` |
+| 15 | Data/usage limit | `data_limit_message_maps_to_blocked` (generic; N/A on the college plan) |
+
+## Phase 1 network scenario coverage (pure parts)
+
+| # | Scenario | Evidence |
+|---|---|---|
+| 1 | College SSID connected | `internet_connects_without_login`, `portal_triggers_exactly_one_login` |
+| 2 | Other SSID, no credentials | `foreign_ssid_never_probes_or_logs_in`, `foreign-ssid-no-credentials.json` |
+| 3 | Disconnected | `resume_and_reconnect_restart_with_a_probe` |
+| 4 | Reconnect | `resume_and_reconnect_restart_with_a_probe` |
+| 5 | Portal requires login | `portal_triggers_exactly_one_login` |
+| 6 | Invalid credentials | `invalid_credentials_never_retry_automatically` |
+| 7 | Session expires | `session_expiry_reprobes_and_logs_in_again`, `session-expiry-recovery.json` |
+| 8 | Internet returns | `internet_return_after_backoff_reconnects` |
+| 9 | Firewall/portal unavailable | `internet_return_after_backoff_reconnects`, `transient_failure_schedules_bounded_retry_then_probes` |
+| 10 | User stops monitoring | `stop_cancels_and_blocks_further_events`, `stop-cancels-and-blocks.json` |
+| 11 | SSID matches, gateway differs | `gateway_mismatch_requires_setup_and_sends_nothing`, `gateway-mismatch-no-credentials.json` |
+| 12 | Ethernet + Wi-Fi both up | Guarded-client source-binding tests; full hardware check remains Phase 3 |
+| 13 | VPN active | Not pure; detect and explain in Phase 3 (never bypass) |
+| 14 | Sleep/resume | `resume_and_reconnect_restart_with_a_probe` |
+| 15 | Wi-Fi changes during login | `profile_switch_during_login_cancels_and_probes_the_new_profile`, `profile-switch-cancels-login.json` |
 
 ## Recent evidence
 
 | Date | Environment | Test | Result |
 |---|---|---|---|
 | 2026-12-06 | Omarchy/Hyprland + GNOME Keyring Secret Service | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
+| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 87 passed, 2 ignored by default |
+| 2026-12-07 | Omarchy/Hyprland | `cargo test --test mock_portal` | PASS (guarded HTTP against the synthetic portal) |
 
 This is component evidence, not a full app support claim. See [`device-test-log.md`](device-test-log.md).
 

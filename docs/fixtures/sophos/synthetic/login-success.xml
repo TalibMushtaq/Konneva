@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SYNTHETIC FIXTURE. Not a capture from a real Sophos portal. Mock-server use only. -->
-<requestresult>
+<requestresponse>
+  <status><![CDATA[LIVE]]></status>
   <message><![CDATA[You have successfully logged in]]></message>
-</requestresult>
+  <logoutmessage><![CDATA[You have successfully logged off]]></logoutmessage>
+  <state><![CDATA[]]></state>
+  <user><![CDATA[]]></user>
+</requestresponse>

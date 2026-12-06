@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC FIXTURE. Not a capture from a real Sophos portal. Mock-server use only. -->
+<requestresponse>
+  <status><![CDATA[UNKNOWN_STATE]]></status>
+  <message><![CDATA[Unexpected synthetic status]]></message>
+</requestresponse>

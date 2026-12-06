@@ -68,11 +68,13 @@ They describe a sequence of events and the expected final state/effects, without
 - `transient-backoff-then-probe.json` — transient failure → bounded backoff → probe.
 - `invalid-then-user-retry.json` — user action allows exactly one more attempt.
 - `stop-cancels-and-blocks.json` — stopped → no probes or logins.
+- `profile-switch-cancels-login.json` — switch profiles mid-login → cancel and probe the new profile.
+- `gateway-mismatch-no-credentials.json` — SSID matches but gateway differs → `NeedsSetup`, no probe/login.
+- `unreadable-ssid-gateway-match.json` — hidden SSID + matching gateway → probe with a warning.
+- `session-expiry-recovery.json` — periodic `ProbeTimerFired` → portal → one login → connected.
+- `missing-provider-needs-setup.json` — profile's provider is not compiled in → `NeedsSetup`, no auto-pick.
 
 ## Still to add
 
-- Wi-Fi changes during login → in-flight login cancelled.
-- Gateway mismatch → no credentials.
-- Missing provider → `NeedsSetup`.
-- Two providers match → `NeedsSetup`, no auto-pick.
-- Keyring locked → `NeedsSetup`, no loop.
+- Two compiled-in providers match the same portal → `NeedsSetup`, no auto-pick (covered by a provider-API unit test for now).
+- Keyring locked → `NeedsSetup`, no loop (covered by a reducer unit test).
