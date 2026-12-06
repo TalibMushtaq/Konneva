@@ -37,7 +37,7 @@
 - Property tests: all seven reducer invariants over random event sequences.
 - 50-thread login gate: exactly one permit is issued.
 - Guarded HTTP client: allowed GET/POST, redirect refusal, public HTTP host refusal, wrong host/port/path, URL userinfo, credential-bearing query refusal, timeout and response-size cap.
-- Vault: memory-only session round-trip, credential encode/decode, missing entries, typed error statuses. The real OS keyring round-trip is an ignored test and must be run on a desktop session.
+- Vault: memory-only session round-trip, source-level no-disk guard, credential encode/decode, missing entries, typed error statuses, diagnostics, retry, locked/missing Secret Service, and read-back verification. The real OS keyring round-trip is an ignored test and must be run on a desktop session.
 - Conformance: 13 shared JSON scenarios replayed against the reducer, including profile switch during login, gateway mismatch, unreadable SSID, session expiry and missing provider.
 - Sophos provider: 23 tests covering detection, config/guard rules, request shape, success, invalid, expired, already-authenticated, session limit, data limit (generic), challenge, CDATA, malformed XML, unknown status, HTTP 500, timeout, connection refused, redirect, oversized response, body-leak sentinel and the shared single-POST contract.
 - Synthetic portal: a real guarded HTTP request against the local Python mock covers success, invalid, session limit, data limit and unexpected HTML.
@@ -88,8 +88,11 @@
 | Date | Environment | Test | Result |
 |---|---|---|---|
 | 2026-12-06 | Omarchy/Hyprland + GNOME Keyring Secret Service | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
-| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 87 passed, 2 ignored by default |
+| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 89 passed, 3 ignored by default |
 | 2026-12-07 | Omarchy/Hyprland | `cargo test --test mock_portal` | PASS (guarded HTTP against the synthetic portal) |
+| 2026-12-07 | Omarchy/Hyprland + GNOME Keyring | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
+| 2026-12-07 | Private D-Bus session with a locked login collection | `cargo test -p konneva-vault os_keyring_missing_or_locked_is_typed -- --ignored` | PASS (`Locked`, no auto-unlock, no loop) |
+| 2026-12-07 | Private D-Bus session with no Secret Service bus | same ignored test with a missing bus | PASS (`Unavailable`, immediate) |
 
 This is component evidence, not a full app support claim. See [`device-test-log.md`](device-test-log.md).
 

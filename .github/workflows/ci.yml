@@ -87,6 +87,10 @@ jobs:
         working-directory: .
         run: bash scripts/check-core-deps.sh
 
+      - name: Vault store guard
+        working-directory: .
+        run: bash scripts/check-vault-stores.sh
+
   rust-windows:
     runs-on: windows-latest
     defaults:

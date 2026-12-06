@@ -23,6 +23,30 @@ pub use konneva_types::KeyringStatus as VaultStatus;
 
 pub const DEFAULT_SERVICE: &str = "dev.konneva.credentials";
 
+/// A safe, UI-ready snapshot for the keyring doctor.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyringDiagnostics {
+    pub backend: &'static str,
+    pub status: VaultStatus,
+    pub dbus_name: Option<&'static str>,
+    pub detail: Option<SafeMsg>,
+}
+
+impl KeyringDiagnostics {
+    pub fn new(backend: &'static str, status: VaultStatus) -> Self {
+        Self {
+            backend,
+            status,
+            dbus_name: None,
+            detail: None,
+        }
+    }
+
+    pub fn ok(&self) -> bool {
+        matches!(self.status, VaultStatus::Ok)
+    }
+}
+
 #[derive(Debug, Error)]
 pub enum VaultError {
     #[error("the credential store is locked")]
@@ -68,6 +92,17 @@ pub trait CredentialVault: Send + Sync {
     fn save(&self, credential_ref: &CredRef, credentials: &Credentials) -> Result<(), VaultError>;
 
     fn clear(&self, credential_ref: &CredRef) -> Result<(), VaultError>;
+
+    /// Cheap diagnostics for the UI. Implementations may run a self-test.
+    fn diagnostics(&self) -> KeyringDiagnostics {
+        KeyringDiagnostics::new(self.backend_name(), self.status())
+    }
+
+    /// Re-select the explicit store and probe it again. The UI exposes this as
+    /// a manual "Retry keyring" action; it must never be called in a loop.
+    fn retry(&self) -> KeyringDiagnostics {
+        self.diagnostics()
+    }
 }
 
 #[derive(Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
@@ -150,7 +185,51 @@ impl OsKeyringVault {
     }
 
     fn entry(&self, credential_ref: &CredRef) -> Result<keyring_core::Entry, VaultError> {
+        // The Secret Service store auto-unlocks a locked collection, which can
+        // pop a desktop prompt. Check the default collection first so a locked
+        // keyring becomes a typed status instead of a surprise prompt.
+        check_secret_service_lock()?;
         keyring_core::Entry::new(&self.service, credential_ref.as_str()).map_err(keyring_error)
+    }
+
+    /// Run a real round-trip and report the backend details for the doctor.
+    pub fn diagnose(&self) -> KeyringDiagnostics {
+        let status = self.self_test();
+        let detail = match &status {
+            VaultStatus::Error(message) => Some(message.clone()),
+            _ => None,
+        };
+        KeyringDiagnostics {
+            backend: self.backend,
+            status,
+            dbus_name: dbus_name(),
+            detail,
+        }
+    }
+
+    /// Reinstall the explicit platform store, then run a self-test.
+    pub fn retry(&self) -> KeyringDiagnostics {
+        match install_platform_store() {
+            Ok(backend) => {
+                let status = self.self_test();
+                let detail = match &status {
+                    VaultStatus::Error(message) => Some(message.clone()),
+                    _ => None,
+                };
+                KeyringDiagnostics {
+                    backend,
+                    status,
+                    dbus_name: dbus_name(),
+                    detail,
+                }
+            }
+            Err(error) => KeyringDiagnostics {
+                backend: self.backend,
+                status: error.status(),
+                dbus_name: dbus_name(),
+                detail: Some(SafeMsg::new(error.to_string())),
+            },
+        }
     }
 }
 
@@ -236,6 +315,14 @@ impl CredentialVault for OsKeyringVault {
             Err(error) => Err(keyring_error(error)),
         }
     }
+
+    fn diagnostics(&self) -> KeyringDiagnostics {
+        self.diagnose()
+    }
+
+    fn retry(&self) -> KeyringDiagnostics {
+        OsKeyringVault::retry(self)
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -255,6 +342,63 @@ fn install_platform_store() -> Result<&'static str, VaultError> {
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]
 fn install_platform_store() -> Result<&'static str, VaultError> {
     Err(VaultError::Unavailable)
+}
+
+#[cfg(target_os = "linux")]
+fn dbus_name() -> Option<&'static str> {
+    Some("org.freedesktop.secrets")
+}
+
+#[cfg(not(target_os = "linux"))]
+fn dbus_name() -> Option<&'static str> {
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn check_secret_service_lock() -> Result<(), VaultError> {
+    use zbus::blocking::{Connection, Proxy};
+    use zbus::zvariant::OwnedObjectPath;
+
+    let connection = Connection::session().map_err(|_| VaultError::Unavailable)?;
+    let service = Proxy::new(
+        &connection,
+        "org.freedesktop.secrets",
+        "/org/freedesktop/secrets",
+        "org.freedesktop.Secret.Service",
+    )
+    .map_err(|_| VaultError::Unavailable)?;
+
+    let collection: OwnedObjectPath = service
+        .call("ReadAlias", &("default",))
+        .map_err(|_| VaultError::Unavailable)?;
+
+    if collection.as_str() == "/" {
+        // No default collection yet; the store may create an unlocked one.
+        return Ok(());
+    }
+
+    let collection_proxy = Proxy::new(
+        &connection,
+        "org.freedesktop.secrets",
+        collection.as_str(),
+        "org.freedesktop.Secret.Collection",
+    )
+    .map_err(|_| VaultError::Unavailable)?;
+
+    let locked: bool = collection_proxy
+        .get_property("Locked")
+        .map_err(|_| VaultError::Unavailable)?;
+
+    if locked {
+        Err(VaultError::Locked)
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn check_secret_service_lock() -> Result<(), VaultError> {
+    Ok(())
 }
 
 /// Memory-only fallback for “this session only”.
@@ -333,6 +477,16 @@ impl CredentialVault for SessionVault {
         entries.remove(credential_ref.as_str());
         Ok(())
     }
+
+    fn diagnostics(&self) -> KeyringDiagnostics {
+        let status = self.self_test();
+        KeyringDiagnostics {
+            backend: self.backend_name(),
+            status,
+            dbus_name: None,
+            detail: None,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -376,6 +530,51 @@ mod tests {
         assert_eq!(vault.status(), VaultStatus::Ok);
         assert_eq!(vault.self_test(), VaultStatus::Ok);
         assert_eq!(vault.backend_name(), "session-memory");
+
+        let diagnostics = vault.diagnostics();
+        assert_eq!(diagnostics.backend, "session-memory");
+        assert_eq!(diagnostics.status, VaultStatus::Ok);
+        assert_eq!(diagnostics.dbus_name, None);
+        assert!(diagnostics.ok());
+    }
+
+    #[test]
+    fn session_vault_source_has_no_disk_io() {
+        // Code-review guard: the session fallback must stay memory-only even if
+        // someone refactors the rest of the crate.
+        let source = include_str!("lib.rs");
+        let start = source
+            .find("pub struct SessionVault")
+            .expect("SessionVault definition exists");
+        let end = source[start..]
+            .find("#[cfg(test)]")
+            .map(|offset| start + offset)
+            .unwrap_or(source.len());
+        let session_source = &source[start..end];
+
+        for forbidden in ["std::fs", "File::", "OpenOptions", "PathBuf", "tempfile"] {
+            assert!(
+                !session_source.contains(forbidden),
+                "session vault must not use {forbidden}"
+            );
+        }
+    }
+
+    #[test]
+    fn keyring_errors_map_to_typed_statuses() {
+        let locked = keyring_core::Error::NoStorageAccess(Box::new(std::io::Error::other(
+            "collection is locked",
+        )));
+        assert!(matches!(keyring_error(locked), VaultError::Locked));
+
+        let unavailable = keyring_core::Error::NoDefaultStore;
+        assert!(matches!(
+            keyring_error(unavailable),
+            VaultError::Unavailable
+        ));
+
+        let missing = keyring_core::Error::NoEntry;
+        assert!(matches!(keyring_error(missing), VaultError::Missing));
     }
 
     #[test]
@@ -413,5 +612,33 @@ mod tests {
         let loaded = vault.load(&reference).expect("load").expect("entry");
         assert_same(&loaded, &credentials());
         vault.clear(&reference).expect("clear");
+    }
+
+    #[test]
+    #[ignore = "run inside a private D-Bus session without a usable Secret Service"]
+    fn os_keyring_missing_or_locked_is_typed() {
+        match OsKeyringVault::new_default() {
+            Ok(vault) => {
+                let diagnostics = vault.diagnose();
+                eprintln!("keyring diagnostics: {diagnostics:?}");
+                assert!(
+                    matches!(
+                        diagnostics.status,
+                        VaultStatus::Locked | VaultStatus::Unavailable
+                    ),
+                    "expected Locked/Unavailable, got {diagnostics:?}"
+                );
+            }
+            Err(error) => {
+                eprintln!("keyring initialization error: {error:?}");
+                assert!(
+                    matches!(
+                        error.status(),
+                        VaultStatus::Locked | VaultStatus::Unavailable
+                    ),
+                    "expected Locked/Unavailable, got {error:?}"
+                );
+            }
+        }
     }
 }

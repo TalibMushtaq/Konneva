@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 1 — the pure core, Sophos provider, redaction/logging helpers and synthetic integration tests are in place; a production app is not ready yet.** The fresh logout→login path and the portal’s generic invalid-credential response are verified live. The provider is unit-tested against sanitized and synthetic fixtures, including the 15 portal scenarios; maximum-login-limit and session-expiry still need controlled live confirmation, and the college plan has no data/usage-limit response. The repository contains the Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client and Linux Wi-Fi monitor (`konneva-net`), the credential vault (`konneva-vault`), a test-only `konneva-testkit`, and a bare Tauri window with a Vite/React placeholder. Tray, supervisor, autostart and the real dashboard are Phase 4/5.
+**Status: Phase 2 — the pure core and Sophos provider are complete; keyring diagnostics and locked/missing handling are verified on Omarchy; the app shell is not built yet.** The fresh logout→login path and the portal’s generic invalid-credential response are verified live. The provider is unit-tested against sanitized and synthetic fixtures, including the 15 portal scenarios; maximum-login-limit and session-expiry still need controlled live confirmation, and the college plan has no data/usage-limit response. The repository contains the Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client and Linux Wi-Fi monitor (`konneva-net`), the credential vault (`konneva-vault`), a test-only `konneva-testkit`, and a bare Tauri window with a Vite/React placeholder. Tray, supervisor, autostart and the real dashboard are Phase 4/5.
 
 ## What v1 will do
 
@@ -36,6 +36,7 @@ docs/fixtures/sophos/         Sanitized and synthetic fixtures
 docs/device-test-log.md       Test evidence log
 docs/stack-decision.md        D0 spike result template
 docs/toolchain.md             Verified tool versions and prerequisites
+docs/keyring.md               Keyring backends, diagnostics and troubleshooting
 docs/threat-model.md          Threat model (draft)
 docs/conformance/              Shared state-machine scenario format
 packaging/                    Windows/Linux packaging and signing notes
@@ -68,9 +69,12 @@ Start with [`docs/phase-0/README.md`](docs/phase-0/README.md), then fill in [`do
 - OS keyring first: Windows Credential Manager or Linux Secret Service through explicit `keyring-core` stores.
 - Saves are written and then **read back**; success is not reported until the read-back matches.
 - A read-only self-test writes, reads and deletes a random sentinel entry at startup.
+- A locked Secret Service collection is detected before the store can auto-unlock it; a missing service returns `Unavailable`. Neither state is retried automatically.
 - If the keyring is locked or unavailable, the app can use a **memory-only session vault**. That mode never writes credentials to disk, but it means the password must be entered again after an app restart.
 - There is no plaintext file fallback.
 - The UI can write a password but never read it back.
+
+See [`docs/keyring.md`](docs/keyring.md) for the backend names, diagnostics, session-only trade-off and Omarchy troubleshooting.
 
 ## Development
 

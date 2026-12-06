@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Phase 2 keyring diagnostics and locked handling
+**What changed:** Added `KeyringDiagnostics`, `OsKeyringVault::diagnose()`, `retry()` and a Linux Secret Service `Locked` preflight using zbus so the store cannot silently auto-unlock a locked collection. Added a source-level no-disk guard for `SessionVault`, a CI dependency check for explicit stores (`scripts/check-vault-stores.sh`), `docs/keyring.md`, and README/Help copy for the session-only trade-off.
+**Why:** Phase 2 requires the backend name/status, a keyring doctor, a manual retry path, locked/missing handling without loops, and proof that the session fallback never touches disk.
+**Impact:** Normal, locked and missing Secret Service paths are verified on Omarchy (`Ok`, `Locked`, `Unavailable` respectively). The vault now performs one D-Bus `Locked` check per operation on Linux; a missing bus returns immediately instead of waiting for D-Bus activation.
+**Follow-ups:** Recreated/orphaned keyring and Windows Credential Manager still need tests. The dashboard banner, Retry button and in-app Help remain Phase 5; `docs/keyring.md` holds the copy they will use.
+
 ## [2026-12-07] - Complete Phase 1 core tasks
 **What changed:** Added a `tracing_subscriber` formatter wrapper (`RedactingFormat`), key/value/header/URL/email/sentinel redaction, and a size/count `LogRotation` helper. Extended the reducer with gateway/SSID matching (gateway-only fallback when the SSID is unreadable), provider-availability checks (`MissingProvider`), a periodic `ProbeTimerFired` event, an atomic `LoginGate`, and property tests for all seven invariants. Added guard-rule validation, provider-selection without auto-pick, a shared `run_single_login_contract` helper, 23 Sophos tests covering the 15 portal scenarios, 13 conformance scenarios (including profile switch, gateway mismatch, missing provider and session expiry), and a guarded-client integration test against the Python mock portal.
 **Why:** Phase 1’s exit gate requires the pure core, provider contract, guard, redaction and conformance evidence to be complete before the supervisor and UI depend on them.
