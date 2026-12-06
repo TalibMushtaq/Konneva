@@ -24,7 +24,7 @@
 
 ## Signing
 
-Because other students will install Konneva, unsigned builds are not acceptable for a public release. Choose one:
+Because other students will install Konneva, unsigned builds are not acceptable for a public release. **The signing path is deliberately deferred until before Phase 7.** When it is decided, choose one:
 
 1. Azure Artifact Signing (formerly Trusted Signing) if eligible.
 2. OV code-signing certificate.

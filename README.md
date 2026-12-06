@@ -4,11 +4,11 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 0 — portal discovery, with the protocol-independent core started.** There is no working application yet. The repository contains the Phase 0 discovery scaffolding, branding assets, the pure Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`), the guarded HTTP client (`konneva-net`), and the credential vault (`konneva-vault`). The Sophos provider is deliberately not implemented until the real portal capture answers `docs/protocol-sophos.md`.
+**Status: Phase 0 — portal discovery. Code is paused until the real Sophos portal is captured.** There is no working application yet. The repository contains the Phase 0 discovery scaffolding, branding assets, the pure Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`), the guarded HTTP client (`konneva-net`), and the credential vault (`konneva-vault`). The Sophos provider is deliberately not implemented until the real portal capture answers `docs/protocol-sophos.md`.
 
 ## What v1 will do
 
-- Target **Windows 11** and **Linux**; Arch + Omarchy 4 is the primary Linux environment, with GNOME/KDE best-effort. Windows 10 22H2 is best-effort.
+- Target **Windows 11** and **Linux**. Linux v1 support is **Arch/Omarchy 4, Ubuntu LTS and Fedora** (GNOME/KDE desktop environments); KDE remains best-effort. Windows 10 22H2 is best-effort.
 - Support **Sophos** as the first captive-portal provider.
 - Store credentials in the OS keyring (Windows Credential Manager / Linux Secret Service), with an in-memory “this session only” fallback.
 - Detect Wi-Fi changes, probe connectivity, authenticate through a guarded HTTP client, and recover after legitimate reconnect or session expiry.
@@ -50,6 +50,8 @@ Phase 0 answers the questions the implementation must not guess:
 
 Start with [`docs/phase-0/README.md`](docs/phase-0/README.md), then fill in [`docs/protocol-sophos.md`](docs/protocol-sophos.md). The [`scripts/har-report.py`](scripts/har-report.py) helper turns a browser HAR into a redacted summary of methods, paths, statuses, field names and redirects without printing credentials or bodies.
 
+**This is the current critical path.** The next code step is the Sophos provider, and it stays blocked until the capture answers the protocol questions.
+
 **Safety rules:**
 
 - Use a test account if possible and check the college’s acceptable-use policy.
@@ -90,15 +92,15 @@ tools/mock-portal/run.sh
 Because other students will install Konneva, a public release will need:
 
 - a signed Windows installer **and** executable, timestamped and verified;
-- versioned Linux packages for the confirmed distro set;
+- versioned Linux packages for **Arch/Omarchy 4, Ubuntu LTS and Fedora**;
 - SHA-256 checksums and install/uninstall docs;
 - a support matrix that lists only tested OS/desktop/provider combinations.
 
-Signing eligibility, the Linux distro set and release hosting are still open decisions. See [`docs/decisions.md`](docs/decisions.md) and [`packaging/windows/README.md`](packaging/windows/README.md).
+Releases will be hosted on **GitHub Releases**, with an **AUR** package for Arch. Windows signing is deliberately deferred until before Phase 7. See [`docs/decisions.md`](docs/decisions.md) and [`packaging/windows/README.md`](packaging/windows/README.md).
 
 ## License
 
-TBD. The license decision is tracked in [`docs/decisions.md`](docs/decisions.md). Until it is chosen, do not assume the repository is open source.
+[MIT](LICENSE) © 2026 Talib Mushtaq.
 
 ## Disclaimer
 

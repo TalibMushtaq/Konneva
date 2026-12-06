@@ -5,7 +5,8 @@
 ## Target
 
 - Arch/Omarchy: AUR `PKGBUILD` and a native package.
-- Confirmed student distros: add `.deb`/`.rpm` only if needed and tested.
+- Ubuntu LTS: tested `.deb`.
+- Fedora: tested `.rpm`.
 - `.desktop` entry and icons.
 - Runtime dependencies: `webkit2gtk-4.1`, GTK 3, `librsvg`; verify whether `libappindicator` is needed when `linux-ksni` is enabled.
 
@@ -16,9 +17,10 @@
 - [ ] Install the app launcher (`konneva.desktop`) and icons.
 - [ ] Install/remove the autostart entry (`konneva-autostart.desktop`) via the app’s autostart setting.
 - [ ] Verify `konneva` opens the dashboard and `konneva --autostart` starts minimized.
-- [ ] Test on Omarchy 4 and each confirmed distro/desktop.
-- [ ] Verify tray, keyring, autostart, login.
+- [ ] Build/install on Omarchy 4, Ubuntu LTS/GNOME and Fedora/GNOME.
+- [ ] Verify tray, keyring, autostart, login on each.
 - [ ] Verify uninstall removes the autostart entry.
+- [ ] Publish the AUR package and GitHub Releases artifacts.
 - [ ] Publish SHA-256 for downloadable packages.
 - [ ] List only tested distro/desktop combinations in the support matrix.
 

@@ -28,3 +28,7 @@ All notable changes to Konneva are documented here. The format is based on [Keep
 
 - Confirmed v1 scope: Konneva + Sophos, Windows 11 + Linux, distribution to other students.
 - Elevating Windows signing and release distribution to a v1 release requirement.
+- Linux v1 support set to Arch/Omarchy 4, Ubuntu LTS and Fedora.
+- Release hosting set to GitHub Releases + AUR.
+- License set to MIT.
+- Code paused pending the real Phase 0 Sophos portal capture.
