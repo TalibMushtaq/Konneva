@@ -6,7 +6,7 @@ All notable changes to Konneva are documented here. The format is based on [Keep
 
 ### Added
 
-- Product and engineering plan (`plan.md`) and phased implementation checklist (`todo.md`).
+- Internal product/engineering plan and phased implementation checklist (kept out of the public repository).
 - Branding assets: 1024×1024 Konneva app icon in SVG and PNG.
 - Phase 0 discovery scaffolding: capture guide, protocol template, fixture layout, HAR report generator, sanitization helper, secret scan, device-test-log template, stack-decision template and threat-model draft.
 - Conformance scenario format, Windows/Linux packaging notes and a Linux `.desktop` template.

@@ -35,5 +35,5 @@ Do not commit certificates, private keys or PFX/P12 files. Use CI secrets or a h
 
 ## References
 
-- `plan.md` §5.1 and §5.6
 - `docs/decisions.md`
+- Internal implementation plan (not published)

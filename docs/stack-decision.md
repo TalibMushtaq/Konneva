@@ -84,5 +84,5 @@ Mark each cell **PASS / FAIL / PARTIAL** and link to evidence (screenshot, log, 
 ## Follow-up actions
 
 - [ ] File any workarounds in `docs/decisions.md`.
-- [ ] Update `plan.md` §3 and `todo.md` if the stack changes.
+- [ ] Update `docs/decisions.md` and the internal planning docs if the stack changes.
 - [ ] Attach evidence under `docs/evidence/d0/` (create it when there is something to store).

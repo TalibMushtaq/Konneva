@@ -1,6 +1,6 @@
 # Konneva decisions
 
-This is the short working decision log. The full rationale lives in [`../plan.md`](../plan.md). Update this file when a decision changes.
+This is the short working decision log. The full rationale lives in the internal planning document; update this file when a decision changes.
 
 ## Confirmed
 

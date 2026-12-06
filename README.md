@@ -26,8 +26,6 @@ Konneva is a small, always-resident desktop app that keeps you signed in to capt
 ## Repository layout
 
 ```text
-plan.md                       Product and engineering plan
-todo.md                       Phased implementation checklist
 assets/branding/              App icon source files
 docs/protocol-sophos.md       Phase 0 protocol document (draft)
 docs/phase-0/                 Capture guide and Phase 0 checklist
@@ -61,7 +59,7 @@ Start with [`docs/phase-0/README.md`](docs/phase-0/README.md), then fill in [`do
 
 ## Development
 
-The planned stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The workspace will be created after the D0 spike and Phase 0 capture; see [`plan.md`](plan.md) and [`todo.md`](todo.md).
+The planned stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The workspace will be created after the D0 spike and Phase 0 capture; see [`docs/stack-decision.md`](docs/stack-decision.md) and [`docs/decisions.md`](docs/decisions.md).
 
 For now, the only runnable tool is the synthetic mock portal:
 
@@ -79,7 +77,7 @@ Because other students will install Konneva, a public release will need:
 - SHA-256 checksums and install/uninstall docs;
 - a support matrix that lists only tested OS/desktop/provider combinations.
 
-Signing eligibility, the Linux distro set and release hosting are still open decisions. See [`plan.md`](plan.md) §5.6 and §12.
+Signing eligibility, the Linux distro set and release hosting are still open decisions. See [`docs/decisions.md`](docs/decisions.md) and [`packaging/windows/README.md`](packaging/windows/README.md).
 
 ## License
 
