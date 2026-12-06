@@ -9,6 +9,28 @@ permissions:
   contents: read
 
 jobs:
+  ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check and build
+        run: npm run build
+
   rust:
     runs-on: ubuntu-latest
     defaults:
@@ -17,6 +39,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # `tauri::generate_context!` embeds the built dashboard, so the UI must
+      # exist before cargo checks the app crate.
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Build dashboard
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -40,6 +77,58 @@ jobs:
       - name: Core dependency guard
         working-directory: .
         run: bash scripts/check-core-deps.sh
+
+  rust-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Build dashboard
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Check Windows build
+        run: cargo check --workspace
+
+  security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install audit tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-deny
+
+      - name: Cargo audit
+        working-directory: src-tauri
+        run: cargo audit
+
+      - name: Cargo deny
+        working-directory: src-tauri
+        run: cargo deny check
 
   docs-and-tools:
     runs-on: ubuntu-latest
@@ -97,3 +186,13 @@ jobs:
             -d 'username=limit&password=anything' \
             http://127.0.0.1:8090/login.xml | grep -q "Maximum Login Limit"
           echo "synthetic portal smoke test passed"
+
+      - name: Public files must not contain the private plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files --error-unmatch plan.md todo.md >/dev/null 2>&1; then
+            echo "plan.md/todo.md must stay local-only"
+            exit 1
+          fi
+          echo "plan.md/todo.md are not tracked"

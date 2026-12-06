@@ -1,3 +1,29 @@
+[package]
+name = "konneva"
+description = "Desktop captive-portal auto-login for Sophos networks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# The desktop binary is thin: `main.rs` calls into this library so integration
+# tests and, later, a mobile entry point can reuse the same bootstrap.
+name = "konneva_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+tauri.workspace = true
+
+# Tauri's ksni backend enables tray click events on Wayland/Hyprland. It is
+# Linux-only, so it must not be enabled in the shared dependency table.
+[target.'cfg(target_os = "linux")'.dependencies]
+tauri = { workspace = true, features = ["linux-ksni"] }
+
 [workspace]
 resolver = "3"
 members = [
@@ -8,12 +34,14 @@ members = [
     "crates/konneva-net",
     "crates/konneva-vault",
     "crates/konneva-provider-sophos",
+    "crates/konneva-testkit",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.92"
+license = "MIT"
 publish = false
 
 [workspace.dependencies]
@@ -24,6 +52,8 @@ roxmltree = "0.21.2"
 secrecy = "0.10.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tauri = { version = "2.13.0", features = ["tray-icon", "image-png"] }
+tauri-build = "2.8.0"
 thiserror = "2.0.21"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "cookies", "form", "gzip", "brotli", "charset"] }
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "time", "process", "io-util", "net"] }

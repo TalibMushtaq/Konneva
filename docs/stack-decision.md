@@ -1,18 +1,35 @@
 # D0 — Stack decision
 
-**Status: not run.** This file is the evidence template for the two-day feasibility spike. Do not mark Tauri (or any alternative) as chosen until this table is filled from real machines.
+**Status: partial.** The Phase 0.4 shell, CSP, Linux Wi-Fi snapshot and keyring
+round-trip have evidence on Omarchy; the full 6-check × 4-platform matrix and
+the Windows machine are still pending. Do not mark Tauri (or any alternative)
+as finally chosen until the remaining cells are filled from real machines.
 
 ## Environments
 
 | Environment | Version / details | Tester | Date |
 |---|---|---|---|
-| Omarchy 4 (Hyprland + Quickshell + NetworkManager) | TBD | TBD | TBD |
+| Omarchy 4 (Hyprland + Quickshell + NetworkManager) | Omarchy 4.5.0, Hyprland 0.56.2, kernel 7.2.15-1-omarchy, NetworkManager 1.58.1-2 | Talib | 2026-12-06 |
 | Arch + GNOME (with AppIndicator extension) | TBD | TBD | TBD |
 | Arch + GNOME (without extension) | TBD | TBD | TBD |
 | Arch + KDE Plasma | TBD | TBD | TBD |
 | Windows 11 | TBD | TBD | TBD |
 
 Record exact versions: Omarchy, Hyprland, Quickshell/omarchy-shell, NetworkManager, GNOME/KDE, Windows build, WebView2, Rust, Tauri.
+
+## Partial evidence (2026-12-06)
+
+| Check | Environment | Result | Evidence |
+|---|---|---|---|
+| Bare Tauri window and strict CSP | Omarchy 4.5.0 / Wayland | PASS | `tauri dev` opened a mapped, visible window titled `Konneva` (`class: konneva`, `xwayland: false`) under Hyprland 0.56.2; no startup error in the dev log |
+| Linux Wi-Fi snapshot | Omarchy / NetworkManager 1.58.1-2 | PASS | `konneva-net` live snapshot test (SSID, IPv4, gateway, default route) |
+| Keyring round-trip | Omarchy / GNOME Keyring Secret Service | PASS | `konneva-vault` live test on 2026-12-06 |
+| `libappindicator` runtime dependency | target/debug/konneva | PASS (not loaded) | `ldd` lists GTK/WebKitGTK but not `libappindicator`, despite it remaining a build dependency of the tray stack |
+| Windows build toolchain | GitHub `windows-latest` | PENDING | CI job added in Phase 0.4; needs the first pushed run |
+
+The remaining D0 rows (tray, live network transitions, autostart, multi-homed
+HTTP, clean exit, GNOME/KDE/Windows) stay blank until the tray and supervisor
+exist in Phase 4.
 
 ## Checks
 

@@ -16,6 +16,13 @@ This is the short working decision log. The full rationale lives in the internal
 | 2026-12-06 | v1 is desktop-only | Android is a later companion app sharing documents, fixtures and conformance scenarios |
 | 2026-12-06 | **Phase 0 partial capture + Sophos provider implemented** | `/login.xml` request shape, controlled logout (`LOGIN`) and one fresh login (`LIVE`) captured; failure/limit/expiry tests still pending |
 | 2026-12-06 | **One controlled logout + fresh login, no stored credentials** | No retry; raw captures kept out of git; username/password not committed |
+| 2026-12-06 | **Windows 10 22H2 stays best-effort** | It is not in the primary test matrix; drop it only if it blocks v1 |
+| 2026-12-06 | **Multi-profile schema/backend, one-profile first-run UI** | Avoids a later migration without expanding v1 UI scope |
+| 2026-12-06 | **One account per network profile** | Multiple accounts are a later addition |
+| 2026-12-06 | **Diagnostics view only in v1; CLI post-v1** | Keeps the IPC surface small |
+| 2026-12-06 | **Android later; share docs, fixtures and conformance scenarios** | No code sharing in v1 |
+| 2026-12-06 | **No auto-updater; a notify-only checker is post-v1** | Smaller attack surface |
+| 2026-12-06 | **Windows signing decision deferred until before Phase 7** | Needs eligibility, budget and lead-time checks first |
 
 ## Open
 
@@ -23,11 +30,8 @@ This is the short working decision log. The full rationale lives in the internal
 |---|---|---|
 | Windows signing: Azure Artifact Signing vs. OV certificate vs. unsigned pilot | Other students install it; SmartScreen is a real barrier | Before Phase 7 |
 | Signing budget and certificate lead time | Certificate identity paperwork can take days/weeks | Before Phase 7 |
-| Windows 10: tested best-effort vs. dropped | Affects support matrix and test hardware | Before Phase 7 |
 | College acceptable-use policy and permission to distribute | Legal/ethical prerequisite | Before Phase 0 capture / release |
-| Multi-profile UI in v1 vs. one-profile first-run UI | Scope control | Before Phase 5 |
-| One account per network vs. multiple accounts | Data model and UI | Before Phase 5 |
-| Notify-only update checker | Post-v1; no auto-updater | Post-v1 |
+| Sophos firmware/template version, if IT can provide it | Helps explain protocol changes over time | Before v1 release |
 
 ## Architecture decisions proposed by the plan
 

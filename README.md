@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 0 — fresh logout→login verified; Sophos provider and Linux Wi-Fi monitor implemented; live failure/limit/expiry tests pending.** There is no working application yet. The repository contains the Phase 0 capture, branding assets, the pure Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client and Linux Wi-Fi monitor (`konneva-net`), and the credential vault (`konneva-vault`). The provider is built against the captured `/login.xml` protocol and sanitized fixtures; invalid-password, session-limit and expiry captures are still pending.
+**Status: Phase 0.4 — the Rust core, Linux Wi-Fi monitor and Tauri/Vite shell scaffold are in place; a production app is not ready yet.** The fresh logout→login path is verified and the Sophos provider is unit-tested against sanitized fixtures. Invalid-password, session-limit and expiry captures are still pending. The repository now contains the Phase 0 capture, branding assets, the Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client and Linux Wi-Fi monitor (`konneva-net`), the credential vault (`konneva-vault`), a test-only `konneva-testkit`, and a bare Tauri window with a Vite/React placeholder. Tray, supervisor, autostart and the real dashboard are Phase 4/5.
 
 ## What v1 will do
 
@@ -26,13 +26,16 @@ Konneva is a small, always-resident desktop app that keeps you signed in to capt
 ## Repository layout
 
 ```text
-src-tauri/                    Rust workspace and (later) Tauri shell
+src-tauri/                    Tauri app package + Rust workspace
+src-tauri/crates/             Core, provider, network, vault and testkit crates
+ui/                           Vite + React + TypeScript dashboard
 assets/branding/              App icon source files
 docs/protocol-sophos.md       Phase 0 protocol document (draft)
 docs/phase-0/                 Capture guide and Phase 0 checklist
 docs/fixtures/sophos/         Sanitized and synthetic fixtures
 docs/device-test-log.md       Test evidence log
 docs/stack-decision.md        D0 spike result template
+docs/toolchain.md             Verified tool versions and prerequisites
 docs/threat-model.md          Threat model (draft)
 docs/conformance/              Shared state-machine scenario format
 packaging/                    Windows/Linux packaging and signing notes
@@ -71,18 +74,28 @@ Start with [`docs/phase-0/README.md`](docs/phase-0/README.md), then fill in [`do
 
 ## Development
 
-The planned stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The pure core workspace exists under `src-tauri/`; the Tauri shell and UI will be added after the D0 spike and Phase 0 capture. See [`docs/stack-decision.md`](docs/stack-decision.md) and [`docs/decisions.md`](docs/decisions.md).
+The stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The Tauri app package and Rust workspace live in `src-tauri/`; the dashboard is `ui/`. Verified tool versions and platform prerequisites are in [`docs/toolchain.md`](docs/toolchain.md). The window is hidden by default in production and shown automatically in debug builds until the tray exists.
 
 ```bash
+# Rust workspace
 cd src-tauri
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo deny check
+cargo audit
+
+# Dashboard
+npm --prefix ui ci
+npm --prefix ui run build
+
+# Desktop shell (Vite on :1420 + Tauri window)
+cd src-tauri && ../ui/node_modules/.bin/tauri dev
 ```
 
-The initial Linux Wi-Fi backend uses `nmcli` for an event stream plus a 15-second poll fallback. A direct NetworkManager D-Bus backend can replace it behind the same `WifiMonitor` trait later. The monitor returns SSID, IPv4, gateway, interface and default-route state; a source-address TCP preflight checks the portal path before credentials.
+The Linux Wi-Fi backend uses `nmcli` for an event stream plus a 15-second poll fallback. A direct NetworkManager D-Bus backend can replace it behind the same `WifiMonitor` trait later. The monitor returns SSID, IPv4, gateway, interface and default-route state; a source-address TCP preflight checks the portal path before credentials.
 
-For now, the only runnable tool is the synthetic mock portal:
+The synthetic mock portal is still the only safe way to exercise the full HTML/login flow locally:
 
 ```bash
 tools/mock-portal/run.sh

@@ -1,0 +1,15 @@
+[package]
+name = "konneva-testkit"
+description = "Shared test-only builders and fake HTTP transport for Konneva"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+http.workspace = true
+konneva-provider-api = { path = "../konneva-provider-api" }
+konneva-types = { path = "../konneva-types" }
+url.workspace = true
