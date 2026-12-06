@@ -25,6 +25,7 @@
 | 2026-12-07 | Vault locked keyring | Private D-Bus session + GNOME Keyring, locked login collection | Vault diagnose/self-test | PASS (`Locked`, no auto-unlock, no loop) |
 | 2026-12-07 | Vault missing Secret Service | Private D-Bus address with no service | Initialize/diagnose | PASS (`Unavailable`, immediate) |
 | 2026-12-07 | Session-only vault | Host test + source guard | Save/load/clear plus no-disk source check | PASS (memory-only, no `std::fs`/file APIs) |
+| 2026-12-07 | Vault recreated/orphaned keyring | Private D-Bus session, deleted keyring files, restarted daemon | Seed, delete, restart, load/save again | PASS (old entry gone, re-save works, no loop) |
 | 2026-12-06 | Linux Wi-Fi monitor | Omarchy/Hyprland + NetworkManager | Live `nmcli` snapshot (interface/SSID/IP/gateway/default route) + parser/preflight tests | PASS |
 | 2026-12-06 | Tauri shell scaffold | Omarchy 4.5.0 / Hyprland 0.56.2 / Wayland | `tauri dev`: strict CSP, hidden-by-default config, debug window shown, Vite dashboard embedded | PASS (mapped, visible window titled `Konneva`, class `konneva`, `xwayland: false`; no startup error) |
 | 2026-12-07 | Windows build toolchain | GitHub Actions `windows-latest` | `cargo check --workspace` after building the dashboard | PASS (compile only; no window, WLAN, keyring or installer test on physical Windows yet) |

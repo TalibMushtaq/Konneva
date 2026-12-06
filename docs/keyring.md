@@ -80,6 +80,17 @@ Omarchy may need GNOME Keyring (or another Secret Service provider) started at
 login. Do not start a second daemon for every app launch; diagnose the existing
 session bus first.
 
+## Automated session checks
+
+```bash
+scripts/test-keyring-sessions.sh
+```
+
+The script creates a disposable D-Bus session, temporary `HOME`/`XDG_RUNTIME_DIR`
+and its own `gnome-keyring-daemon`. It checks the missing service, locked
+collection and deleted/recreated keyring paths without touching the real login
+keyring.
+
 ## Evidence
 
 | Date | Scenario | Result |
@@ -87,5 +98,5 @@ session bus first.
 | 2026-12-06 | Normal Omarchy keyring round-trip | PASS |
 | 2026-12-07 | Locked collection in a private D-Bus session | PASS (`Locked`, no auto-unlock, no loop) |
 | 2026-12-07 | Missing Secret Service bus | PASS (`Unavailable`, immediate) |
-| Pending | Recreated/orphaned keyring | Manual follow-up |
+| 2026-12-07 | Recreated/orphaned keyring | PASS (old entry gone; re-save works; no loop) |
 | Pending | Windows Credential Manager | Needs Windows hardware |

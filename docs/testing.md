@@ -88,7 +88,8 @@
 | Date | Environment | Test | Result |
 |---|---|---|---|
 | 2026-12-06 | Omarchy/Hyprland + GNOME Keyring Secret Service | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
-| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 89 passed, 3 ignored by default |
+| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 89 passed, 5 ignored by default |
+| 2026-12-07 | Private D-Bus session | `scripts/test-keyring-sessions.sh` | PASS (missing, locked, recreated/orphaned keyring) |
 | 2026-12-07 | Omarchy/Hyprland | `cargo test --test mock_portal` | PASS (guarded HTTP against the synthetic portal) |
 | 2026-12-07 | Omarchy/Hyprland + GNOME Keyring | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
 | 2026-12-07 | Private D-Bus session with a locked login collection | `cargo test -p konneva-vault os_keyring_missing_or_locked_is_typed -- --ignored` | PASS (`Locked`, no auto-unlock, no loop) |

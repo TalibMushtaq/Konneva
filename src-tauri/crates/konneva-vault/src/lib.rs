@@ -641,4 +641,31 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    #[ignore = "run inside a disposable keyring session"]
+    fn os_keyring_orphan_seed() {
+        let vault = OsKeyringVault::new_default().expect("OS keyring should initialize");
+        vault.save(&cred_ref(), &credentials()).expect("seed save");
+        let loaded = vault.load(&cred_ref()).expect("load").expect("entry");
+        assert_same(&loaded, &credentials());
+    }
+
+    #[test]
+    #[ignore = "run inside a disposable keyring session after deleting the keyring files"]
+    fn os_keyring_orphan_recover() {
+        let vault = OsKeyringVault::new_default().expect("OS keyring should initialize");
+        let loaded = vault.load(&cred_ref()).expect("load after keyring reset");
+        assert!(
+            loaded.is_none(),
+            "a deleted keyring must not resurrect the old entry"
+        );
+
+        vault
+            .save(&cred_ref(), &credentials())
+            .expect("save into recreated keyring");
+        let loaded = vault.load(&cred_ref()).expect("load").expect("entry");
+        assert_same(&loaded, &credentials());
+        vault.clear(&cred_ref()).expect("clear");
+    }
 }
