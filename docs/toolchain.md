@@ -48,6 +48,11 @@ The Tauri CLI runs `beforeDevCommand`/`beforeBuildCommand` from the repository
 root, which is why `tauri.conf.json` uses `npm --prefix ui ...` rather than a
 path relative to `src-tauri/`.
 
+On a fresh clone, build the dashboard once **before** running the Rust commands:
+`tauri::generate_context!` embeds `ui/dist`, so `cargo check`/`cargo test` fail
+with a missing-`frontendDist` error until `npm --prefix ui run build` has run.
+CI does this automatically.
+
 ## Linux prerequisites
 
 Arch / Omarchy:

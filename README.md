@@ -76,6 +76,8 @@ Start with [`docs/phase-0/README.md`](docs/phase-0/README.md), then fill in [`do
 
 The stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The Tauri app package and Rust workspace live in `src-tauri/`; the dashboard is `ui/`. Verified tool versions and platform prerequisites are in [`docs/toolchain.md`](docs/toolchain.md). The window is hidden by default in production and shown automatically in debug builds until the tray exists.
 
+On a fresh clone, run `npm --prefix ui ci && npm --prefix ui run build` before the Rust commands: the Tauri context embeds `ui/dist` at compile time.
+
 ```bash
 # Rust workspace
 cd src-tauri
