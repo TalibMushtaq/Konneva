@@ -5,6 +5,7 @@
 | `har-report.py` | Turn a browser HAR into a Markdown summary of methods, URLs, statuses, field names, cookie names and redirects. Values are redacted; bodies are not printed. |
 | `sanitize-fixtures.sh` | Copy a raw capture into a sanitized fixture, replacing common secret/identifier patterns. Manual review is still required. |
 | `check-no-secrets.sh` | Heuristic scan for common token formats, private keys, HAR files and raw-capture artifacts. |
+| `check-core-deps.sh` | Fails if a pure Rust core crate gains a Tauri/keyring/Windows/zbus/reqwest/tokio dependency. |
 
 ## Report on a HAR
 

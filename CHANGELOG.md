@@ -7,6 +7,12 @@ All notable changes to Konneva are documented here. The format is based on [Keep
 ### Added
 
 - Internal product/engineering plan and phased implementation checklist (kept out of the public repository).
+- Protocol-independent Rust core workspace:
+  - `konneva-types`: redacted credentials, profiles, provider config, settings schema, Wi-Fi/probe/HTTP value types.
+  - `konneva-provider-api`: `PortalProvider`/`PortalHttp` contracts, typed login results, capabilities and guard rules.
+  - `konneva-state`: vendor-neutral reducer, bounded backoff, profile matching and invariant tests.
+  - `konneva-redact`: URL/header redaction helpers.
+- Rust CI job: format, clippy and workspace tests.
 - Branding assets: 1024×1024 Konneva app icon in SVG and PNG.
 - Phase 0 discovery scaffolding: capture guide, protocol template, fixture layout, HAR report generator, sanitization helper, secret scan, device-test-log template, stack-decision template and threat-model draft.
 - Conformance scenario format, Windows/Linux packaging notes and a Linux `.desktop` template.

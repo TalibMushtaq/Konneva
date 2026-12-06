@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 0 — portal discovery.** There is no working application yet. The repository currently contains the product/engineering plan, the implementation checklist, branding assets and the Phase 0 discovery scaffolding.
+**Status: Phase 0 — portal discovery, with the protocol-independent core started.** There is no working application yet. The repository contains the Phase 0 discovery scaffolding, branding assets, and the pure Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`). The Sophos provider is deliberately not implemented until the real portal capture answers `docs/protocol-sophos.md`.
 
 ## What v1 will do
 
@@ -26,6 +26,7 @@ Konneva is a small, always-resident desktop app that keeps you signed in to capt
 ## Repository layout
 
 ```text
+src-tauri/                    Rust workspace and (later) Tauri shell
 assets/branding/              App icon source files
 docs/protocol-sophos.md       Phase 0 protocol document (draft)
 docs/phase-0/                 Capture guide and Phase 0 checklist
@@ -59,7 +60,14 @@ Start with [`docs/phase-0/README.md`](docs/phase-0/README.md), then fill in [`do
 
 ## Development
 
-The planned stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The workspace will be created after the D0 spike and Phase 0 capture; see [`docs/stack-decision.md`](docs/stack-decision.md) and [`docs/decisions.md`](docs/decisions.md).
+The planned stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The pure core workspace exists under `src-tauri/`; the Tauri shell and UI will be added after the D0 spike and Phase 0 capture. See [`docs/stack-decision.md`](docs/stack-decision.md) and [`docs/decisions.md`](docs/decisions.md).
+
+```bash
+cd src-tauri
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
 
 For now, the only runnable tool is the synthetic mock portal:
 

@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/konneva-types",
+    "crates/konneva-provider-api",
+    "crates/konneva-state",
+    "crates/konneva-redact",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[workspace.dependencies]
+async-trait = "0.1.92"
+http = "1.6.0"
+proptest = "1.12.0"
+secrecy = "0.10.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2.0.21"
+url = "2.5.9"
+zeroize = "1.9.2"

@@ -1,0 +1,13 @@
+[package]
+name = "konneva-state"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+konneva-provider-api = { path = "../konneva-provider-api" }
+konneva-types = { path = "../konneva-types" }
+
+[dev-dependencies]
+proptest.workspace = true

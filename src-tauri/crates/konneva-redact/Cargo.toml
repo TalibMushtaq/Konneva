@@ -1,0 +1,9 @@
+[package]
+name = "konneva-redact"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+url.workspace = true
