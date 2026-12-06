@@ -1,0 +1,47 @@
+<!doctype html>
+<!--
+  Reduced, sanitized fixture derived from a real Sophos/Cyberoam captive portal
+  GET / on 2026-12-06. The full vendor page, CSS, images and JavaScript are not
+  copied here. This preserves only the fields and request shape needed for
+  provider tests. No credentials were submitted during capture.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Sign in to access this network</title>
+    <script>
+      // Observed portal variables (values preserved where non-sensitive).
+      var title = 'Sign in to access this network';
+      var loginType = '0';          // 0 = credential login
+      var producttype = '0';        // 0 = web client
+      var userportalport = 4443;    // user portal, not the login endpoint
+      var displayWebpage = '1';
+      var redirectRequestedUrl = 'true';
+      var preserveCaptivePortal = 'Y';
+      var keepaliverequest = 'N';
+
+      // Observed request shape from /javascript/validation/httpclient.js.
+      function submitRequest() {
+        var username = document.getElementById('username').value;
+        var password = document.getElementById('password').value;
+        var body = 'mode=191'
+          + '&username=' + encodeURIComponent(username)
+          + '&password=' + encodeURIComponent(password)
+          + '&a=' + Date.now()
+          + '&producttype=' + producttype;
+        // The portal POSTs this to /login.xml with
+        // Content-Type: application/x-www-form-urlencoded.
+        return body;
+      }
+    </script>
+  </head>
+  <body>
+    <h1>Sign in to access this network</h1>
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" maxlength="60">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" maxlength="60">
+    <a href="javascript:submitRequest()">Sign in</a>
+    <p>Reduced fixture for Konneva provider tests. Not the full vendor page.</p>
+  </body>
+</html>

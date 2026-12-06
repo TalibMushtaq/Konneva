@@ -38,6 +38,7 @@
 - Guarded HTTP client: allowed GET/POST, redirect refusal, public HTTP host refusal, wrong host/port/path, URL userinfo, credential-bearing query refusal, timeout and response-size cap.
 - Vault: memory-only session round-trip, credential encode/decode, missing entries, typed error statuses. The real OS keyring round-trip is an ignored test and must be run on a desktop session.
 - Conformance: shared JSON scenarios replayed against the reducer (`cargo test -p konneva-state --test conformance`).
+- Sophos provider: detection, config validation, request shape, `LIVE` success, `LOGIN` invalid, `CHALLENGE`, CDATA status, HTTP 500, timeout and unexpected HTML.
 
 ## Recent evidence
 

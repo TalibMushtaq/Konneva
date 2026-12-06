@@ -1,0 +1,8 @@
+# Sanitized response headers from GET http://<gateway>:8090/ on 2026-12-06.
+# The real host is a private college gateway and is intentionally not stored
+# in the public repository. Proxy/date values are redacted.
+HTTP/1.1 200 OK
+Content-Type: text/html
+X-Frame-Options: sameorigin
+Content-Length: <redacted>
+Via: <redacted-proxy>

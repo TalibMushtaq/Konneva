@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  INFERRED response shape, not a live failure response.
+  The portal's httpclient.js treats <status>LOGIN</status> as rejected/logged out.
+  Verify the exact root/message with a test account before claiming support.
+-->
+<response>
+  <status>LOGIN</status>
+  <message>REDACTED_FAILURE_MESSAGE</message>
+</response>

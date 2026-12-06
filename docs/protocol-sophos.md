@@ -1,219 +1,233 @@
 # Sophos captive portal — protocol document
 
-**Status: DRAFT — awaiting real capture.**
+**Status: partial capture + live success response captured on 2026-12-06.**
 **Provider ID:** `sophos`
-**Owner:** TBD
+**Owner:** Talib
 **Last updated:** 2026-12-06
 
-> This document is the single source of truth for the Sophos provider. Do not implement parsing or request-building from guesses. Fill this from the college portal, then use the sanitized fixtures in `docs/fixtures/sophos/captured/` for tests.
+> This document is the single source of truth for the Sophos provider. The portal page and client JavaScript were captured read-only, then one live POST to `/login.xml` returned a real `LIVE` success response. The account was already signed in, so a fresh logout→login cycle, invalid-credential response, session limit, data limit and session expiry still require a controlled test. Do not claim those are verified until they are captured.
 
-## Confidence tags
+## 0. Capture summary
+
+| Item | Result |
+|---|---|
+| Network | College Wi-Fi (SSID redacted) |
+| Portal reachability | `http://<private-gateway>:8090/` returned a 200 HTML login page |
+| Portal product | Sophos/Cyberoam captive portal; page loads `cyberoamAjax.js` and `validation/httpclient.js` |
+| Page title | “Sign in to access this network” |
+| Login endpoint | `POST /login.xml`, `application/x-www-form-urlencoded` |
+| Login body | `mode=191&username=…&password=…&a=<epoch-ms>&producttype=0` (optional `state` on challenge) |
+| Response classification | XML `<status>` values `LIVE`, `LOGIN`, `CHALLENGE` |
+| Logout endpoint | `POST /logout.xml` with `mode=193`, `username`, `a`, `producttype=0` |
+| Live-check endpoint | `GET live?mode=192&username=…&a=…&producttype=0` (portal JS only; not used as keepalive) |
+| CSRF / hidden fields | None observed |
+| Cookies on GET `/` | None observed |
+| Credentials submitted | **One POST to `/login.xml` for the live test; not stored** |
+| Live test result | HTTP 200 `text/xml`, `<status>LIVE</status>`, account already signed in, no `Set-Cookie` |
+| Transport | HTTP; the one test POST traversed the local network in cleartext |
+
+The full vendor page and JavaScript are not copied into the repository. The committed fixture is a reduced, sanitized excerpt. Raw captures stay outside git.
+
+## 1. Confidence tags
 
 | Tag | Meaning |
 |---|---|
+| `[Captured]` | Observed from the real college portal on 2026-12-06 |
 | `[Docs]` | Read in official documentation |
 | `[Community]` | Found in a public sample/forum; plausible, must be verified |
 | `[Inference]` | Engineering reasoning; not confirmed |
-| `[Phase 0]` | Must be answered from the real college portal |
+| `[Phase 0]` | Must still be answered from the real portal |
 
-## 1. Known public behaviour (hypotheses)
+## 2. Captured facts
 
-- Sophos captive portals commonly make a **POST to `login.xml`** and return an **XML response** that tells the client whether login succeeded. `[Docs: Sophos KBA]`
-- A widely copied community sample uses `http://<portal>:8090/login.xml` with form fields `mode=191`, `username`, `password`, `a=<epoch milliseconds>`, `producttype=0`, and parses `<message><![CDATA[...]]></message>` for messages such as “You have successfully logged in”, “The system could not log you on…”, “You have reached Maximum Login Limit.”, and “Your data transfer has been exceeded…”. `[Community]`
-- Sophos **WAF authentication templates** use `httpd_username` / `httpd_password`; that is a different feature from the captive portal. Do not conflate them. `[Docs]`
-- Custom captive-portal templates, firmware versions and per-college configuration can change the page, fields, paths or messages. `[Phase 0]`
+- The portal is served over **HTTP** on port **8090** at the Wi-Fi gateway. `[Captured]`
+- `GET /` returns `200 text/html` with title “Sign in to access this network” and references `/javascript/cyberoamAjax.js` and `/javascript/validation/httpclient.js?ver=39625`. `[Captured]`
+- Page variables include `loginType = '0'` (credential login), `producttype = Client.WEB = 0`, `userportalport = 4443`, `preserveCaptivePortal = 'Y'`, `keepaliverequest = 'N'`. `[Captured]`
+- The login form has `username` and `password` inputs with `maxlength=60`; no hidden CSRF token or hidden login fields were observed. `[Captured]`
+- `submitRequest()` builds a form-urlencoded body:
+  - `mode=191`
+  - `username=<encodeURIComponent(username)>`
+  - `password=<encodeURIComponent(password)>`
+  - `a=<Date.now()>` (epoch milliseconds)
+  - `producttype=0` for a desktop web browser
+  - `state=<challenge-state>` only when a previous response returned `CHALLENGE`
+  and sends it with `POST` to `login.xml`. `[Captured]`
+- The response handler parses XML and classifies by `<status>`:
+  - `LIVE` → signed in
+  - `LOGIN` → rejected / logged out
+  - `CHALLENGE` → challenge flow; store `<state>` for the next request
+- A `<message>` element carries user-facing text. `[Captured for status semantics]`
+- A live `POST /login.xml` returned `200 text/xml` with this exact sanitized shape (no account identifier stored):
+  ```xml
+  <requestresponse>
+    <status>LIVE</status>
+    <message>You are signed in as {username}</message>
+    <logoutmessage>You have successfully logged off</logoutmessage>
+    <state></state>
+    <user></user>
+  </requestresponse>
+  ```
+  The account was already signed in, so this is a success/already-authenticated response, not proof of a fresh login. No `Set-Cookie` header was observed. `[Captured]`
+- Logout uses `POST logout.xml` with `mode=193`, `username`, `a`, `producttype=0`. `[Captured from JS]`
+- The portal JS has a live-check request: `GET live?mode=192&username=<lowercased>&a=<epoch-ms>&producttype=0`, expecting an XML response with `ack`, `nack`, `live_off` or `login_again`. **Konneva must not use this as a keepalive mechanism.** `[Captured from JS]`
+- The portal sets `producttype` to `0` (web), `1` (iOS) or `2` (Android) based on the user agent. Konneva will use `0` with a neutral desktop user agent and verify. `[Captured from JS]`
+- HTTP responses from this network included a `Via: HTTP/1.1 forward.http.proxy:3128` header, even when curl was told not to use a proxy. A transparent proxy may be present. HTTP is already cleartext; this is another reason for the explicit warning. `[Captured/Inference]`
+- The HTTP probe to `connectivitycheck.gstatic.com/generate_204` returned `204`, so the probe path is not a reliable portal trigger on this session. Detection must also fetch the portal root and inspect its markers. `[Captured]`
 
-**Do not treat any of the above as implemented truth.** The real portal wins.
+## 3. Unknowns still needing a test account
 
-## 2. Unknowns to answer
-
-Fill every row. If something cannot be determined, write **UNKNOWN** and describe the fallback.
-
-| # | Question | Answer | Evidence |
+| # | Question | Status | Answer / next step |
 |---|---|---|---|
-| 1 | Portal scheme (HTTP/HTTPS) | TBD |  |
-| 2 | Portal host / gateway | TBD |  |
-| 3 | Portal port | TBD |  |
-| 4 | Detection URL and expected redirect chain | TBD |  |
-| 5 | Login page path | TBD |  |
-| 6 | Login request method and path | TBD |  |
-| 7 | Content-Type of login request | TBD |  |
-| 8 | Form field names (username/password/extra) | TBD |  |
-| 9 | Hidden fields / CSRF token | TBD |  |
-| 10 | Timestamp field name and format (`a`?) | TBD |  |
-| 11 | `mode` / `producttype` values | TBD |  |
-| 12 | Cookies set before login | TBD |  |
-| 13 | Cookies set after login | TBD |  |
-| 14 | Success response status / body shape | TBD |  |
-| 15 | Invalid-password message | TBD |  |
-| 16 | Maximum-login-limit message | TBD |  |
-| 17 | Data/usage-limit message | TBD |  |
-| 18 | Blocked/expired-session behaviour | TBD |  |
-| 19 | Session lifetime / idle timeout | TBD |  |
-| 20 | User-Agent sensitivity | TBD |  |
-| 21 | HTTPS certificate validity | TBD |  |
-| 22 | Logout endpoint (optional) | TBD |  |
-| 23 | Rate limit / lockout policy | TBD |  |
-| 24 | Any OTP/voucher/SSO/terms step | TBD |  |
+| 1 | Portal scheme | Captured | HTTP on port 8090; login is not HTTPS |
+| 2 | Portal host / gateway | Captured, redacted | Private Wi-Fi gateway; use the profile’s configured host |
+| 3 | Portal port | Captured | 8090 |
+| 4 | Detection URL and redirect chain | Partial | `GET /` returns the login page; probe returned 204 via proxy; add portal-root marker detection |
+| 5 | Login page path | Captured | `/` |
+| 6 | Login request method/path | Captured | `POST /login.xml` |
+| 7 | Content-Type | Captured | `application/x-www-form-urlencoded` |
+| 8 | Form fields | Captured | `username`, `password`; body adds `mode`, `a`, `producttype`, optional `state` |
+| 9 | Hidden fields / CSRF | Captured | None observed |
+| 10 | Timestamp field/format | Captured | `a` = epoch milliseconds |
+| 11 | `mode` / `producttype` | Captured | login `191`, logout `193`, live check `192`; web `producttype=0` |
+| 12 | Cookies before login | Captured | None observed on `GET /` |
+| 13 | Cookies after login | Captured | None observed on the live `LIVE` response |
+| 14 | Success response | Captured | HTTP 200 `text/xml`; `<status>LIVE</status>`; root `<requestresponse>`; account was already signed in |
+| 15 | Invalid-password response | Partial | `<status>LOGIN</status>` from JS; exact message pending (one controlled attempt only) |
+| 16 | Maximum-login-limit response | **UNKNOWN** | Requires a safe test account or IT guidance |
+| 17 | Data/usage-limit response | **UNKNOWN** | Requires a safe test account or IT guidance |
+| 18 | Expired-session behaviour | **UNKNOWN** | Live check uses `live?mode=192`; exact response pending. Do not use as keepalive |
+| 19 | Session lifetime / idle timeout | **UNKNOWN** | Portal JS uses a 180-second live interval; actual server policy pending |
+| 20 | User-agent sensitivity | Partial | JS sets producttype 0/1/2 by UA; desktop `0`; verify with test account |
+| 21 | HTTPS certificate validity | Partial | Login portal is HTTP; user portal is advertised on 4443 but is not needed for login |
+| 22 | Logout endpoint | Captured from JS | `POST /logout.xml`, `mode=193` |
+| 23 | Rate limit / lockout policy | **UNKNOWN** | Ask IT; never loop login attempts |
+| 24 | OTP/voucher/SSO/terms step | Partial | `loginType='0'` credential flow; SSO code exists but is disabled; `CHALLENGE` status exists. v1 does not automate challenge/OTP |
 
-## 3. Capture procedure
+## 4. Login request and classification
 
-Read [`phase-0/README.md`](phase-0/README.md) first. Use a test account if possible; check the college policy.
+### 4.1 Request
 
-### 3.1 Preparation
+```http
+POST /login.xml HTTP/1.1
+Host: <portal-host>:8090
+Content-Type: application/x-www-form-urlencoded
 
-- [ ] Use a browser with DevTools (Chromium/Firefox).
-- [ ] DevTools → Network: enable **Preserve log** and **Disable cache**.
-- [ ] Clear existing cookies for the portal host.
-- [ ] Have a notes file for dates, browser version, portal version and test account type.
-- [ ] Export a HAR after the session (raw, stays outside git).
-- [ ] Generate a sanitized summary: `scripts/har-report.py capture.har --out /tmp/konneva-har-report.md`.
-- [ ] Do not save raw captures inside the repository; use `docs/fixtures/sophos/raw/` (gitignored) or a temp directory.
-
-### 3.2 Capture the portal trigger
-
-1. Disconnect and reconnect to the college Wi-Fi.
-2. Open an HTTP (not HTTPS) URL such as `http://neverssl.com/` or the probe endpoint you plan to use.
-3. Record the redirect chain: requested URL → status → `Location` → final portal URL.
-4. Save the final landing page HTML (sanitized later) and a screenshot with no credentials visible.
-5. Note whether the portal appears on HTTP only, HTTPS only, or both.
-
-### 3.3 Capture the login page
-
-1. Inspect the form: `action`, `method`, field names, hidden inputs, CSRF tokens, autocomplete hints.
-2. Note any JavaScript that computes a field (timestamp, hash, device fingerprint).
-3. Record whether the page is served over HTTPS and whether the certificate is valid.
-4. Save the HTML; do not save browser autofill data.
-
-### 3.4 Capture a successful login
-
-1. Use the test account.
-2. Submit the form once.
-3. Record the request: method, path, headers (redact cookies/authorization), content type, body shape.
-4. Record the response: status, headers, `Set-Cookie`, body.
-5. Record the post-login redirect/success page.
-6. Verify internet access independently (for example, a probe endpoint) and note it.
-
-### 3.5 Capture failure behaviour (carefully)
-
-- **Wrong password:** one deliberate attempt only. Record the exact message. Do not repeat automatically.
-- **Maximum login limit:** if the test account allows it, capture the message; otherwise ask IT or mark UNKNOWN.
-- **Data/usage limit:** if available, capture the message; otherwise mark UNKNOWN.
-- **Expired session:** wait for a legitimate expiry or use a documented test method. Do not try to bypass the timeout.
-- **Blocked account:** capture only if IT provides a safe test scenario; otherwise mark UNKNOWN.
-
-### 3.6 Capture session and edge behaviour
-
-- Record cookies and their expiry attributes.
-- Record what happens after a Wi-Fi reconnect.
-- Record what happens when the portal is unreachable (connection refused/timeout).
-- Record whether the portal changes behaviour for desktop vs mobile user agents.
-- Record whether HTTPS is enforced and whether a private CA is used.
-
-## 4. Sanitization
-
-Run the helper on each raw capture:
-
-```bash
-scripts/sanitize-fixtures.sh <raw-file> docs/fixtures/sophos/captured/<name>
+mode=191&username=<urlencoded-username>&password=<urlencoded-password>&a=<epoch-milliseconds>&producttype=0
 ```
 
-Then **manually review** the output:
+- One credential-bearing POST per login attempt.
+- No redirects; no proxy; host must be the configured private portal host; port must be 8090.
+- The `a` value comes from the injected clock (`now_ms`), not `SystemTime::now()` directly.
+- If a previous response was `CHALLENGE`, v1 stops with `NeedsSetup`/unsupported; it does not automate OTP or challenge flows.
 
-- [ ] No real username, password, email, student ID or name.
-- [ ] No cookies, session IDs, CSRF tokens or Authorization headers.
-- [ ] No MAC addresses, device names or public IPs.
-- [ ] Portal IPs/hosts replaced with documentation ranges (`192.0.2.0/24`, `2001:db8::/32`) unless the exact private IP is needed for a parser test.
-- [ ] Screenshots redacted.
-- [ ] HAR files kept outside git; only sanitized excerpts committed.
-- [ ] `scripts/check-no-secrets.sh` passes.
+### 4.2 Classification
 
-See [`fixtures/sophos/README.md`](fixtures/sophos/README.md) for naming and provenance.
-
-## 5. Proposed protocol model (to confirm)
-
-```text
-Probe ──► Detect ──► (Portal) ──► Guard ──► Login ──► Classify ──► Verify probe
-  │                                                                     │
-  └──► Internet ──► Connected                              Connected ◄──┘
-```
-
-- **Detect** uses the probe observation only (final URL, status, headers, bounded body excerpt, markers). No credentials.
-- **Login** may do a bounded GET to establish cookies/CSRF, then exactly one credential-bearing POST.
-- **Classify** maps the response to a typed result; unknown response → `Unexpected`, never a raw body.
-- **Verify** with an independent probe; a portal “success” message alone is not proof of internet.
-- No retries, sleeps or unbounded loops inside the provider.
-
-### Result mapping (to confirm)
-
-| Portal result | Result | State | Automatic retry? |
+| Response | Result | State | Automatic retry? |
 |---|---|---|---|
-| Success | `Success` | `Connected` after verify | No |
-| Already logged in | `AlreadyAuthenticated` | `Connected` after verify | No |
-| Wrong password | `InvalidCredentials` | `AuthFailed` | **Never** |
-| Max login limit | `SessionLimitReached` | `AuthFailed` | **Never** |
-| Data/usage limit | `AccountBlocked` | `AuthFailed` | **Never** |
+| XML `<status>LIVE</status>` | `Success` / `AlreadyAuthenticated` | `Connected` after independent probe | No |
+| XML `<status>LOGIN</status>` | `InvalidCredentials` | `AuthFailed` | **Never** |
+| XML `<status>CHALLENGE</status>` | `Unexpected` / unsupported challenge | `NeedsSetup` or `Error` | No |
+| Missing/unknown `<status>` | `Unexpected` | `Error` | No automatic credential retry |
 | Timeout/connect/5xx | `Transient` | `Backoff` | Bounded backoff |
-| Unknown XML/HTML | `Unexpected` | `Error` | No automatic credential retry |
-| Redirect to foreign host | Security error | `Error` | No |
+| 3xx redirect | Security error | `Error` | No |
 
-## 6. Guard rules (proposed)
+Use `<status>` for classification, not `<message>`. The message is for the user and may change between firmware/templates. An independent connectivity probe must confirm internet access after `LIVE`.
+
+## 5. Detection
+
+- Fetch the portal root (`GET /`) after a matched Wi-Fi profile is active.
+- Match on the combination of:
+  - page title “Sign in to access this network” (or equivalent),
+  - `httpclient.js` / `cyberoamAjax.js` references,
+  - `login.xml` and `mode=191` in the client script,
+  - Sophos/Cyberoam branding or markers.
+- Do not rely solely on the HTTP probe redirect: on this network the probe returned `204` even though the portal at `:8090` was present. The supervisor should treat “portal root reachable with Sophos markers” as `PortalIntercept`.
+- The portal root is read-only detection; no credentials.
+
+## 6. Guard rules
 
 | Rule | Value |
 |---|---|
-| Scheme | `http` (default) or `https` if Phase 0 proves it |
-| Host | exactly the configured `portalHost`; must be private IPv4 for HTTP |
-| Port | exactly the configured `portalPort` |
-| Path | login path from Phase 0; detection paths are read-only |
-| Redirects | never followed; host/port/scheme change aborts |
+| Scheme | `http` only (captured) |
+| Host | exactly the configured private portal host; must be a private IPv4 for HTTP |
+| Port | 8090 |
+| Login path | `/login.xml` |
+| Detection path | `/` (GET only, no credentials) |
+| Logout path | `/logout.xml` (optional; POST with no password) |
+| Redirects | never followed; any host/port/scheme change aborts |
 | Source | bound to the Wi-Fi IPv4; preflight TCP connect |
 | Network | SSID + gateway must match; gateway-only only if SSID is unreadable |
-| Proxy | disabled |
-| TLS | strict validation; no skip option |
+| Proxy | disabled; note that a transparent proxy may still exist |
+| TLS | not applicable to the HTTP login; no HTTPS downgrade |
 | Body | max 256 KiB |
 | Attempts | one credential-bearing POST per `login` |
 
-## 7. Fixture map
+**HTTP risk:** the portal sends the username and password in cleartext over the local network. The first-run wizard must require explicit acceptance, and the README/Help must say so plainly.
 
-| Fixture | Purpose |
-|---|---|
-| `detect-portal.html` | Detection match |
-| `detect-clean.html` | No-portal/clean response |
-| `login-success.xml` | Success mapping |
-| `login-invalid.xml` | Invalid credentials |
-| `login-session-limit.xml` | Session limit |
-| `login-data-limit.xml` | Data/usage limit |
-| `login-unexpected.html` | Unexpected HTML |
-| `login-expired.html` | Expired session |
-| `headers-*.txt` | Redirect/cookie headers (sanitized) |
+## 7. Fixtures
 
-Synthetic versions live in `docs/fixtures/sophos/synthetic/`; real sanitized versions go in `captured/`.
+| File | Kind | Notes |
+|---|---|---|
+| `captured/login-page-reduced.html` | Reduced real capture | Fields, variables and request shape; vendor CSS/JS removed |
+| `captured/headers-portal.txt` | Sanitized real headers | GET `/`; proxy/date redacted |
+| `captured/login-request-template.txt` | Reconstructed request | From the real client JS; no credentials |
+| `captured/login-response-live.xml` | **Captured** | `status=LIVE`; account already signed in; no username stored |
+| `captured/login-response-login.xml` | Inferred shape | `status=LOGIN`; verify with a controlled wrong-password attempt |
+| `captured/login-response-challenge.xml` | Inferred shape | `status=CHALLENGE`; v1 does not automate |
 
-## 8. Sign-off
+Synthetic fixtures remain under `synthetic/` and are not protocol truth.
+
+## 8. Capture status
+
+Completed:
+
+- [x] Portal reachability and scheme/port.
+- [x] Portal root HTML and client script references.
+- [x] Login field names, body shape, timestamp field and mode/producttype values.
+- [x] Response status semantics from the client JS.
+- [x] Logout/live-check endpoints from the client JS.
+- [x] One live `POST /login.xml` returned `LIVE`; account was already signed in.
+- [x] No post-login cookies observed.
+- [x] Reduced sanitized fixture and sanitized headers.
+- [x] No credentials stored in the repo or docs; no retry.
+
+Still needed with a controlled test:
+
+- [ ] Fresh logout→login cycle (only with user approval; it would end the current session).
+- [ ] Invalid-password response and exact message; one deliberate attempt only.
+- [ ] Maximum-login-limit response.
+- [ ] Data/usage-limit response.
+- [ ] Session expiry behaviour and live-check response.
+- [ ] User-agent confirmation.
+- [ ] Rate-limit/lockout policy.
+
+## 9. Sign-off
 
 | Field | Value |
 |---|---|
-| Captured by | TBD |
-| Date | TBD |
-| College / network | TBD |
-| Portal product/version | TBD |
-| Browser / DevTools version | TBD |
-| Test account type | TBD |
-| Reviewed by | TBD |
-| Fixtures committed | TBD |
+| Captured by | OpenCode assistant on the user’s Omarchy/Hyprland session |
+| Date | 2026-12-06 |
+| Network | College Wi-Fi (SSID redacted) |
+| Portal | Sophos/Cyberoam captive portal on private gateway:8090 |
+| Credentials submitted | **One POST to `/login.xml`; not stored** |
+| Test account | Used once; account was already signed in; no logout performed |
+| Fixtures committed | One captured success shape + reduced page/headers + inferred failure/challenge shapes |
+| Reviewed by | Pending user review |
+| Next step | Optional fresh logout→login, then invalid/limit/expiry capture; implement provider |
 
-## 9. Open questions for IT / the college
+## 10. Open questions for IT / the college
 
 - Is automated authentication permitted by the acceptable-use policy?
 - Is there a test account that will not lock a real student account?
-- Is there a documented session timeout or concurrent-session limit?
-- Is the portal expected to change (firmware upgrades, template changes)?
-- Is HTTPS available, and is the certificate from a public CA?
-- Is there a rate limit or account lockout policy we should respect?
+- What is the session timeout and concurrent-session limit?
+- Is there a documented rate limit or lockout policy?
+- Is HTTPS planned for the captive portal?
+- Will firmware/template upgrades change the login page or XML status values?
 
-## 10. Safety rules
+## 11. Safety rules
 
-- Capture read-only; do not attempt to bypass the portal or access other networks.
+- One live login POST was submitted for the success capture; credentials were not stored and no retry was made.
 - Do not commit raw captures, HAR files, cookies, credentials or unredacted screenshots.
-- One wrong-password attempt is enough to learn the failure message; never loop.
-- If a step could lock an account or disrupt other users, stop and ask IT.
+- One wrong-password attempt is enough later; never loop.
+- Do not use the portal’s live-check endpoint as a keepalive or session-timeout circumvention.
+- Do not bypass the portal or access other networks.

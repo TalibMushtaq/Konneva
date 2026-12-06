@@ -17,6 +17,8 @@
 | Date | Component | Environment | Test | Result |
 |---|---|---|---|---|
 | 2026-12-06 | Vault | Omarchy/Hyprland + GNOME Keyring Secret Service | OS keyring write/read/delete round-trip | PASS |
+| 2026-12-06 | Sophos portal capture | College Wi-Fi; Omarchy/Hyprland | Portal root + client JS read-only; one live login POST | PASS (`LIVE`, already signed in; no retry; no failure/limit/expiry) |
+| 2026-12-06 | Sophos provider | Host tests + captured/sanitized fixtures | Detection, request shape, `LIVE`/`LOGIN`/`CHALLENGE`, CDATA, 500, timeout, HTML | PASS (11 tests) |
 
 ## Test matrix
 

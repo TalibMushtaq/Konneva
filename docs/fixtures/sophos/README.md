@@ -45,7 +45,12 @@ Every captured fixture must have a row. Synthetic fixtures are listed separately
 |---|---|---|---|---|
 | `synthetic/detect-portal.html` | Hand-written | 2026-12-06 | n/a | Mock server only; not real |
 | `synthetic/login-success.xml` | Hand-written | 2026-12-06 | n/a | Mock server only; not real |
-|  |  |  |  |  |
+| `captured/login-page-reduced.html` | Real `GET /`, reduced/sanitized | 2026-12-06 | OpenCode + user review pending | No credentials submitted; vendor CSS/JS removed |
+| `captured/headers-portal.txt` | Real `GET /` headers, sanitized | 2026-12-06 | OpenCode | Proxy/date redacted; no cookies observed |
+| `captured/login-request-template.txt` | Reconstructed from real client JS | 2026-12-06 | OpenCode | No credentials; request shape only |
+| `captured/login-response-live.xml` | **Captured** live POST; account already signed in | 2026-12-06 | OpenCode | `status=LIVE`; no username stored; no cookies |
+| `captured/login-response-login.xml` | **Inferred** from real client JS | 2026-12-06 | OpenCode | `status=LOGIN`; verify with test account |
+| `captured/login-response-challenge.xml` | **Inferred** from real client JS | 2026-12-06 | OpenCode | `status=CHALLENGE`; v1 does not automate |
 
 ## Sanitization rules
 

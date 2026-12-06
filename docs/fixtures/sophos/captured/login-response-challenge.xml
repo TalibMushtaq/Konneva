@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  INFERRED response shape, not a live challenge response.
+  The portal's httpclient.js recognizes <status>CHALLENGE</status> and stores
+  <state> for the next request. Konneva v1 does not automate OTP/challenge flows.
+  Verify with a test account before changing that decision.
+-->
+<response>
+  <status>CHALLENGE</status>
+  <state>REDACTED_STATE</state>
+  <message>REDACTED_CHALLENGE_MESSAGE</message>
+</response>

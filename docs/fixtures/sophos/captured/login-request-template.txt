@@ -1,0 +1,8 @@
+# Observed login request shape, reconstructed from the portal's
+# /javascript/validation/httpclient.js on 2026-12-06.
+# No credentials were submitted during capture.
+POST /login.xml HTTP/1.1
+Host: <portal-host>:8090
+Content-Type: application/x-www-form-urlencoded
+
+mode=191&username=<urlencoded-username>&password=<urlencoded-password>&a=<epoch-milliseconds>&producttype=0
