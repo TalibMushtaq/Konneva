@@ -16,7 +16,7 @@ All notable changes to Konneva are documented here. The format is based on [Keep
   - `konneva-vault`: OS keyring integration with explicit Windows/Secret Service stores, read-back verification, self-test, and a memory-only session fallback.
 - Rust CI job: format, clippy and workspace tests.
 - Guarded-client tests: allowed GET/POST, redirect refusal, public-host refusal, wrong host/port/path, URL userinfo, credential-query refusal, timeout and body cap.
-- Vault tests: session round-trip, encode/decode, missing entries, typed error statuses; OS keyring round-trip is an ignored desktop-only test.
+- Vault tests: session round-trip, encode/decode, missing entries, typed error statuses; the OS keyring round-trip passed on Omarchy/Hyprland with GNOME Keyring Secret Service on 2026-12-06.
 - Conformance runner and shared scenarios: internet/no login, portal success, invalid credentials, session limit, foreign SSID, transient backoff, user retry and stop/cancel.
 - Branding assets: 1024×1024 Konneva app icon in SVG and PNG.
 - Phase 0 discovery scaffolding: capture guide, protocol template, fixture layout, HAR report generator, sanitization helper, secret scan, device-test-log template, stack-decision template and threat-model draft.

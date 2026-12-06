@@ -39,6 +39,14 @@
 - Vault: memory-only session round-trip, credential encode/decode, missing entries, typed error statuses. The real OS keyring round-trip is an ignored test and must be run on a desktop session.
 - Conformance: shared JSON scenarios replayed against the reducer (`cargo test -p konneva-state --test conformance`).
 
+## Recent evidence
+
+| Date | Environment | Test | Result |
+|---|---|---|---|
+| 2026-12-06 | Omarchy/Hyprland + GNOME Keyring Secret Service | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
+
+This is component evidence, not a full app support claim. See [`device-test-log.md`](device-test-log.md).
+
 ## Adding a test
 
 1. Put pure tests in the relevant crate.

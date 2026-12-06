@@ -12,6 +12,12 @@
 - Re-test after changes to the Wi-Fi monitor, keyring, tray, autostart, provider or installer.
 - Do not list a Linux distro/desktop as supported unless it has a row.
 
+## Component evidence (not full app support)
+
+| Date | Component | Environment | Test | Result |
+|---|---|---|---|---|
+| 2026-12-06 | Vault | Omarchy/Hyprland + GNOME Keyring Secret Service | OS keyring write/read/delete round-trip | PASS |
+
 ## Test matrix
 
 | Date | Tester | OS / desktop | Version | Provider | Build | Tray | Wi-Fi events | Keyring | Autostart | Login | Reconnect | Expiry | Sleep/resume | Exit | Install | Uninstall | Result | Evidence |
