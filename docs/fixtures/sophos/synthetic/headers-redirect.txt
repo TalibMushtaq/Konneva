@@ -1,0 +1,5 @@
+# SYNTHETIC FIXTURE. Not a capture from a real Sophos portal.
+# Mock-server/reference use only. Host uses a documentation IP range.
+HTTP/1.1 302 Found
+Location: http://192.0.2.1:8090/login
+Cache-Control: no-store

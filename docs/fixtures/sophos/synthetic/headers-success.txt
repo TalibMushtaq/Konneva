@@ -1,0 +1,6 @@
+# SYNTHETIC FIXTURE. Not a capture from a real Sophos portal.
+# Mock-server/reference use only. Cookie values are intentionally redacted.
+HTTP/1.1 200 OK
+Content-Type: application/xml; charset=utf-8
+Cache-Control: no-store
+Set-Cookie: REDACTED_SESSION_COOKIE

@@ -1,0 +1,63 @@
+# Device test log
+
+> A platform or provider is **not supported** until it has a row here with real evidence.
+> A blank cell is not a pass. VMs do not prove Wi-Fi hardware behaviour; label them.
+
+## Rules
+
+- One row per tested OS/desktop/provider combination.
+- Record exact versions and the build/commit tested.
+- Link screenshots, logs or command output; never link raw credentials or cookies.
+- Mark **PASS**, **FAIL**, **PARTIAL** or **SKIP** with a reason.
+- Re-test after changes to the Wi-Fi monitor, keyring, tray, autostart, provider or installer.
+- Do not list a Linux distro/desktop as supported unless it has a row.
+
+## Test matrix
+
+| Date | Tester | OS / desktop | Version | Provider | Build | Tray | Wi-Fi events | Keyring | Autostart | Login | Reconnect | Expiry | Sleep/resume | Exit | Install | Uninstall | Result | Evidence |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+|  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+|  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+
+## Environment details to record
+
+- Windows: edition, build, WebView2 version, credential manager, Wi-Fi adapter/driver.
+- Linux: distro, kernel, desktop/compositor, NetworkManager version, Secret Service provider, WebKitGTK version.
+- Omarchy: Omarchy version, Hyprland version, Quickshell/omarchy-shell version, tray plugin version.
+- Provider: Sophos product/firmware version if visible, portal host/port (use a documentation placeholder in the public table), test account type.
+
+## Scenario checklist per environment
+
+- [ ] Tray icon visible and menu actions work.
+- [ ] Tray left-click behaviour recorded (supported or not).
+- [ ] Wi-Fi connect/disconnect event received.
+- [ ] SSID / IPv4 / gateway correct.
+- [ ] Keyring write/read/delete works.
+- [ ] Locked/missing keyring handled without a loop.
+- [ ] Autostart launches after login.
+- [ ] Login succeeds on the college Wi-Fi.
+- [ ] Recovery after reconnect.
+- [ ] Recovery after session expiry.
+- [ ] Invalid password: exactly zero automatic retries.
+- [ ] Sleep/resume behaves.
+- [ ] Ethernet + Wi-Fi source check passes or fails safely.
+- [ ] Exit leaves no process.
+- [ ] Install without admin.
+- [ ] Uninstall removes autostart and leaves no process.
+- [ ] No secrets in logs.
+
+## Startup notes
+
+Add a short note for every environment:
+
+```text
+OS:
+Desktop:
+Network manager:
+Secret Service:
+Tray host:
+Build/commit:
+Tester/date:
+Known issues:
+```

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC FIXTURE. Not a capture from a real Sophos portal. Mock-server use only. -->
+<requestresult>
+  <message><![CDATA[You have reached Maximum Login Limit.]]></message>
+</requestresult>

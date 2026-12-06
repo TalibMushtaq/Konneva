@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-and-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Secret scan
+        run: bash scripts/check-no-secrets.sh
+
+      - name: Python syntax
+        run: python3 -m py_compile tools/mock-portal/mock_portal.py scripts/har-report.py
+
+      - name: HAR report smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat >/tmp/konneva-ci.har <<'JSON'
+          {"log":{"entries":[
+            {"request":{"method":"POST","url":"http://192.0.2.1:8090/login.xml","postData":{"mimeType":"application/x-www-form-urlencoded","text":"username=student&password=REDACTED_PASSWORD"}},"response":{"status":200,"mimeType":"application/xml","headers":[{"name":"Set-Cookie","value":"sessionid=REDACTED_SESSION; Path=/"}]}}
+          ]}}
+          JSON
+          python3 scripts/har-report.py /tmp/konneva-ci.har --out /tmp/konneva-ci-report.md
+          grep -q "login.xml" /tmp/konneva-ci-report.md
+          grep -q "sessionid" /tmp/konneva-ci-report.md
+          if grep -q "REDACTED_PASSWORD\\|REDACTED_SESSION" /tmp/konneva-ci-report.md; then
+            echo "HAR report leaked a value"
+            exit 1
+          fi
+          echo "HAR report smoke test passed"
+
+      - name: Synthetic portal smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/mock-portal/mock_portal.py --port 8090 >/tmp/konneva-mock.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8090/health >/dev/null; then
+              break
+            fi
+            sleep 0.2
+          done
+
+          curl -fsS http://127.0.0.1:8090/ | grep -q "synthetic fixture"
+          curl -fsS -X POST \
+            -d 'username=student&password=correct-horse' \
+            http://127.0.0.1:8090/login.xml | grep -q "successfully logged in"
+          curl -fsS -X POST \
+            -d 'username=student&password=wrong' \
+            http://127.0.0.1:8090/login.xml | grep -q "could not log you on"
+          curl -fsS -X POST \
+            -d 'username=limit&password=anything' \
+            http://127.0.0.1:8090/login.xml | grep -q "Maximum Login Limit"
+          echo "synthetic portal smoke test passed"

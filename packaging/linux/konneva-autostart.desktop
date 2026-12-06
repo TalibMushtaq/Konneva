@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Konneva
+GenericName=Captive Portal Login
+Comment=Stay signed in to captive-portal Wi-Fi
+Exec=konneva --autostart
+Icon=konneva
+Terminal=false
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

@@ -1,0 +1,50 @@
+# Rust / Tauri
+target/
+**/target/
+src-tauri/gen/
+*.rs.bk
+
+# Python tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / frontend
+node_modules/
+**/node_modules/
+ui/dist/
+dist/
+.vite/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+
+# Raw portal captures: may contain credentials, cookies or session IDs.
+# Keep them outside git. Sanitized fixtures belong in captured/.
+docs/fixtures/**/raw/
+docs/fixtures/**/*.har
+docs/fixtures/**/cookies*.txt
+docs/fixtures/**/*-raw.*
+docs/fixtures/**/*.log
+
+# Logs and local runtime data
+logs/
+*.log
+*.dmp
+crashpad/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

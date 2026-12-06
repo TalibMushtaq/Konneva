@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Konneva
+GenericName=Captive Portal Login
+Comment=Stay signed in to captive-portal Wi-Fi
+Exec=konneva
+Icon=konneva
+Terminal=false
+Categories=Network;Utility;
+Keywords=wifi;captive;portal;login;network;
+StartupNotify=false

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Konneva app icon</title>
+  <rect width="1024" height="1024" rx="224" fill="#101827"/>
+  <g fill="none" stroke="#EAF5F7" stroke-width="76" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M356 274 V750"/>
+    <path d="M660 302 L420 512 L660 722"/>
+  </g>
+  <path d="M682 512 H790" fill="none" stroke="#42D6C5" stroke-width="76" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,66 @@
+# Conformance scenarios
+
+Shared, platform-neutral scenarios that every Konneva state machine must pass. They are also intended to be shared with the future Android companion app.
+
+**Status: no scenarios yet.** Add them in Phase 1 after the reducer and effect model exist.
+
+## Purpose
+
+Conformance tests catch divergence between implementations:
+
+- desktop Rust reducer;
+- future Android Kotlin reducer;
+- any future reimplementation.
+
+They describe a sequence of events and the expected final state/effects, without depending on OS code, HTTP, or a real portal.
+
+## Format
+
+```json
+{
+  "name": "invalid-credentials-never-retries",
+  "provider": "sophos",
+  "profile": {
+    "id": "college",
+    "ssid": "COLLEGE_SSID",
+    "portalHost": "192.0.2.1",
+    "portalPort": 8090,
+    "scheme": "http"
+  },
+  "hasCredentials": true,
+  "events": [
+    { "type": "WifiAvailable", "ssid": "COLLEGE_SSID", "gateway": "192.0.2.1" },
+    { "type": "ProbeResult", "result": "PortalIntercept" },
+    { "type": "LoginResult", "result": "InvalidCredentials" },
+    { "type": "RetryTimerFired" }
+  ],
+  "expect": {
+    "finalState": "AuthFailed",
+    "loginEffectsEmitted": 1,
+    "credentialRequests": 0
+  }
+}
+```
+
+## Rules
+
+- No real credentials, cookies, portal URLs or personal data.
+- Use documentation IP ranges.
+- A scenario must be deterministic: inject the clock, no sleeps, no real network.
+- Expected effects are counted, not guessed.
+- A new provider may add provider-specific scenarios, but the core scenarios stay provider-neutral.
+- A failing scenario is a real divergence; fix the code or explicitly document why the scenario is wrong.
+
+## Planned scenarios
+
+- Internet already available → no login.
+- Portal detected → one login → success.
+- Invalid credentials → no automatic retry.
+- Session limit → no automatic retry.
+- Transient failure → bounded backoff.
+- Wi-Fi changes during login → in-flight login cancelled.
+- Foreign SSID → no credentials.
+- Gateway mismatch → no credentials.
+- Stopped → no probes or logins.
+- Missing provider → `NeedsSetup`.
+- Two providers match → `NeedsSetup`, no auto-pick.
