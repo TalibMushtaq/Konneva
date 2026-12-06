@@ -13,8 +13,10 @@ All notable changes to Konneva are documented here. The format is based on [Keep
   - `konneva-state`: vendor-neutral reducer, bounded backoff, profile matching and invariant tests.
   - `konneva-redact`: URL/header redaction helpers.
   - `konneva-net`: guarded HTTP client with no redirects, no proxy, host/port/scheme/path pinning, private-IPv4 enforcement for HTTP, source binding, timeouts and a response-size cap.
+  - `konneva-vault`: OS keyring integration with explicit Windows/Secret Service stores, read-back verification, self-test, and a memory-only session fallback.
 - Rust CI job: format, clippy and workspace tests.
 - Guarded-client tests: allowed GET/POST, redirect refusal, public-host refusal, wrong host/port/path, URL userinfo, credential-query refusal, timeout and body cap.
+- Vault tests: session round-trip, encode/decode, missing entries, typed error statuses; OS keyring round-trip is an ignored desktop-only test.
 - Branding assets: 1024×1024 Konneva app icon in SVG and PNG.
 - Phase 0 discovery scaffolding: capture guide, protocol template, fixture layout, HAR report generator, sanitization helper, secret scan, device-test-log template, stack-decision template and threat-model draft.
 - Conformance scenario format, Windows/Linux packaging notes and a Linux `.desktop` template.

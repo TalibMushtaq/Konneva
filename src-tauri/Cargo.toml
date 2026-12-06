@@ -6,6 +6,7 @@ members = [
     "crates/konneva-state",
     "crates/konneva-redact",
     "crates/konneva-net",
+    "crates/konneva-vault",
 ]
 
 [workspace.package]

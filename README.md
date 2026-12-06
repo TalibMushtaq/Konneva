@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 0 — portal discovery, with the protocol-independent core started.** There is no working application yet. The repository contains the Phase 0 discovery scaffolding, branding assets, the pure Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`), and the guarded HTTP client (`konneva-net`). The Sophos provider is deliberately not implemented until the real portal capture answers `docs/protocol-sophos.md`.
+**Status: Phase 0 — portal discovery, with the protocol-independent core started.** There is no working application yet. The repository contains the Phase 0 discovery scaffolding, branding assets, the pure Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`), the guarded HTTP client (`konneva-net`), and the credential vault (`konneva-vault`). The Sophos provider is deliberately not implemented until the real portal capture answers `docs/protocol-sophos.md`.
 
 ## What v1 will do
 
@@ -57,6 +57,15 @@ Start with [`docs/phase-0/README.md`](docs/phase-0/README.md), then fill in [`do
 - Capture read-only; do not probe other networks or attempt unauthorized access.
 - One wrong-password attempt is enough to learn the failure message; never loop.
 - The synthetic fixtures and mock portal in this repo are not claims about the real portal.
+
+## Credential storage
+
+- OS keyring first: Windows Credential Manager or Linux Secret Service through explicit `keyring-core` stores.
+- Saves are written and then **read back**; success is not reported until the read-back matches.
+- A read-only self-test writes, reads and deletes a random sentinel entry at startup.
+- If the keyring is locked or unavailable, the app can use a **memory-only session vault**. That mode never writes credentials to disk, but it means the password must be entered again after an app restart.
+- There is no plaintext file fallback.
+- The UI can write a password but never read it back.
 
 ## Development
 
