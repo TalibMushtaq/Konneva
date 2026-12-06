@@ -3,9 +3,10 @@
 //! Sophos/Cyberoam captive-portal provider.
 //!
 //! Protocol source: `docs/protocol-sophos.md`. The success shape was captured
-//! live on 2026-12-06; invalid/challenge shapes are inferred from the portal's
-//! client JavaScript and are covered by contract tests. The provider makes one
-//! attempt, never retries/sleeps, and never logs a response body.
+//! live on 2026-12-06 and the generic invalid-credential shape on 2026-12-07;
+//! the challenge shape is inferred from the portal's client JavaScript and is
+//! covered by contract tests. The provider makes one attempt, never
+//! retries/sleeps, and never logs a response body.
 
 use std::net::Ipv4Addr;
 

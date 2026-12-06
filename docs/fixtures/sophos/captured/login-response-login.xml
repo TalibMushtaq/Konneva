@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  INFERRED response shape, not a live failure response.
-  The portal's httpclient.js treats <status>LOGIN</status> as rejected/logged out.
-  Verify the exact root/message with a test account before claiming support.
+  Captured from the real college portal on 2026-12-07 with exactly one
+  non-retrying POST to /login.xml. The username was deliberately nonexistent
+  and the password deliberately invalid, so this is the portal's generic
+  invalid-credential response; no real student account was touched.
+  HTTP 200 text/xml; no Set-Cookie header. The trailing space inside the
+  message is preserved from the capture.
 -->
-<response>
-  <status>LOGIN</status>
-  <message>REDACTED_FAILURE_MESSAGE</message>
-</response>
+<requestresponse>
+  <status><![CDATA[LOGIN]]></status>
+  <message><![CDATA[Login failed. Invalid user name/password. Please contact the administrator. ]]></message>
+  <logoutmessage><![CDATA[You have successfully logged off]]></logoutmessage>
+  <state><![CDATA[]]></state>
+  <user><![CDATA[]]></user>
+</requestresponse>

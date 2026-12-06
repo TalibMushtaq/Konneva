@@ -14,7 +14,7 @@ This is the short working decision log. The full rationale lives in the internal
 | 2026-12-06 | **License: MIT** | Public repository is MIT-licensed |
 | 2026-12-06 | **Release hosting: GitHub Releases + AUR** | Windows installer, Linux packages, checksums and release notes on GitHub; Arch package on the AUR |
 | 2026-12-06 | v1 is desktop-only | Android is a later companion app sharing documents, fixtures and conformance scenarios |
-| 2026-12-06 | **Phase 0 partial capture + Sophos provider implemented** | `/login.xml` request shape, controlled logout (`LOGIN`) and one fresh login (`LIVE`) captured; failure/limit/expiry tests still pending |
+| 2026-12-06 | **Phase 0 partial capture + Sophos provider implemented** | `/login.xml` request shape, controlled logout (`LOGIN`), one fresh login (`LIVE`) and the generic invalid-credential response captured; limit/expiry pending; data/usage limit N/A |
 | 2026-12-06 | **One controlled logout + fresh login, no stored credentials** | No retry; raw captures kept out of git; username/password not committed |
 | 2026-12-06 | **Windows 10 22H2 stays best-effort** | It is not in the primary test matrix; drop it only if it blocks v1 |
 | 2026-12-06 | **Multi-profile schema/backend, one-profile first-run UI** | Avoids a later migration without expanding v1 UI scope |
@@ -24,6 +24,7 @@ This is the short working decision log. The full rationale lives in the internal
 | 2026-12-06 | **No auto-updater; a notify-only checker is post-v1** | Smaller attack surface |
 | 2026-12-06 | **Windows signing decision deferred until before Phase 7** | Needs eligibility, budget and lead-time checks first |
 | 2026-12-07 | **Automated login is allowed on the college network** | Project owner confirmed it is allowed and already done in practice; no written policy reference or dedicated test account was provided |
+| 2026-12-07 | **Data/usage-limit response is not applicable on the college plan** | Owner confirmed; the portal exposes no data/usage-limit state to capture |
 
 ## Open
 

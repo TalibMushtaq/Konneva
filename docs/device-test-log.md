@@ -17,8 +17,9 @@
 | Date | Component | Environment | Test | Result |
 |---|---|---|---|---|
 | 2026-12-06 | Vault | Omarchy/Hyprland + GNOME Keyring Secret Service | OS keyring write/read/delete round-trip | PASS |
-| 2026-12-06 | Sophos portal capture | College Wi-Fi; Omarchy/Hyprland | Portal root + client JS read-only; controlled logout → one fresh login | PASS (logout `LOGIN`, fresh login `LIVE`, internet restored; no retry; no failure/limit/expiry) |
+| 2026-12-06 | Sophos portal capture | College Wi-Fi; Omarchy/Hyprland | Portal root + client JS read-only; controlled logout → one fresh login | PASS (logout `LOGIN`, fresh login `LIVE`, internet restored; no retry; limit/expiry not tested then) |
 | 2026-12-06 | Sophos provider | Host tests + captured/sanitized fixtures | Detection, request shape, `LIVE`/`LOGIN`/`CHALLENGE`, CDATA, 500, timeout, HTML | PASS (11 tests) |
+| 2026-12-07 | Sophos invalid credential | College Wi-Fi; Omarchy/Hyprland | One non-retrying POST to `/login.xml` with a nonexistent username and invalid password | PASS (HTTP 200 `text/xml`, `<status>LOGIN</status>`, generic “Invalid user name/password” message, no `Set-Cookie`, internet session unaffected; not a real-account wrong-password test) |
 | 2026-12-06 | Linux Wi-Fi monitor | Omarchy/Hyprland + NetworkManager | Live `nmcli` snapshot (interface/SSID/IP/gateway/default route) + parser/preflight tests | PASS |
 | 2026-12-06 | Tauri shell scaffold | Omarchy 4.5.0 / Hyprland 0.56.2 / Wayland | `tauri dev`: strict CSP, hidden-by-default config, debug window shown, Vite dashboard embedded | PASS (mapped, visible window titled `Konneva`, class `konneva`, `xwayland: false`; no startup error) |
 | 2026-12-07 | Windows build toolchain | GitHub Actions `windows-latest` | `cargo check --workspace` after building the dashboard | PASS (compile only; no window, WLAN, keyring or installer test on physical Windows yet) |

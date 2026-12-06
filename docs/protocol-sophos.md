@@ -1,11 +1,11 @@
 # Sophos captive portal — protocol document
 
-**Status: fresh logout→login success verified on 2026-12-06.**
+**Status: fresh logout→login success verified on 2026-12-06; generic invalid-credential response captured on 2026-12-07.**
 **Provider ID:** `sophos`
 **Owner:** Talib
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-07
 
-> This document is the single source of truth for the Sophos provider. The portal page and client JavaScript were captured read-only. A controlled logout→fresh-login cycle then captured both response shapes: logout returned `LOGIN`, and exactly one fresh login POST returned `LIVE`. Invalid-credential, session-limit, data-limit and session-expiry responses still require controlled tests. Do not claim those are verified until they are captured.
+> This document is the single source of truth for the Sophos provider. The portal page and client JavaScript were captured read-only. A controlled logout→fresh-login cycle then captured both response shapes: logout returned `LOGIN`, and exactly one fresh login POST returned `LIVE`. A later non-retrying invalid-credential POST with a deliberately nonexistent username captured the portal’s generic `LOGIN` failure message. Maximum-login-limit, session-expiry and user-agent checks are still pending; the college plan does not expose a data/usage-limit response, so that case is not applicable. Do not claim the remaining cases until they are captured.
 
 ## 0. Capture summary
 
@@ -22,8 +22,9 @@
 | Live-check endpoint | `GET live?mode=192&username=…&a=…&producttype=0` (portal JS only; not used as keepalive) |
 | CSRF / hidden fields | None observed |
 | Cookies on GET `/` | None observed |
-| Credentials submitted | **One logout POST (no password) + one fresh login POST; not stored** |
+| Credentials submitted | **One logout POST (no password), one fresh login POST, and one invalid-credential POST with a nonexistent username; none stored** |
 | Live test result | Logout → `<status>LOGIN</status>`; fresh login → HTTP 200 `text/xml`, `<status>LIVE</status>`; no `Set-Cookie`; internet restored |
+| Invalid-credential result | HTTP 200 `text/xml`; `<status>LOGIN</status>`; generic “Invalid user name/password” message; no `Set-Cookie`; internet session unaffected |
 | Transport | HTTP; the fresh login POST traversed the local network in cleartext |
 
 The full vendor page and JavaScript are not copied into the repository. The committed fixture is a reduced, sanitized excerpt. Raw captures stay outside git.
@@ -76,13 +77,24 @@ The full vendor page and JavaScript are not copied into the repository. The comm
   </requestresponse>
   ```
   This is a verified fresh login, not an already-authenticated response. No `Set-Cookie` header was observed. Internet access was independently confirmed with HTTP 204 and HTTPS 200 probes. `[Captured]`
+- A controlled invalid-credential `POST /login.xml` used a deliberately nonexistent username and an invalid password. It returned HTTP 200 `text/xml` with this generic shape, no `Set-Cookie`, and did not disturb the existing internet session:
+  ```xml
+  <requestresponse>
+    <status><![CDATA[LOGIN]]></status>
+    <message><![CDATA[Login failed. Invalid user name/password. Please contact the administrator. ]]></message>
+    <logoutmessage><![CDATA[You have successfully logged off]]></logoutmessage>
+    <state><![CDATA[]]></state>
+    <user><![CDATA[]]></user>
+  </requestresponse>
+  ```
+  This proves the portal's generic invalid-credential shape. It does **not** prove that a real account's wrong-password path differs; Sophos deliberately returns the same message for an unknown user and a bad password. `[Captured]`
 - Logout uses `POST logout.xml` with `mode=193`, `username`, `a`, `producttype=0`. `[Captured from JS]`
 - The portal JS has a live-check request: `GET live?mode=192&username=<lowercased>&a=<epoch-ms>&producttype=0`, expecting an XML response with `ack`, `nack`, `live_off` or `login_again`. **Konneva must not use this as a keepalive mechanism.** `[Captured from JS]`
 - The portal sets `producttype` to `0` (web), `1` (iOS) or `2` (Android) based on the user agent. Konneva will use `0` with a neutral desktop user agent and verify. `[Captured from JS]`
 - HTTP responses from this network included a `Via: HTTP/1.1 forward.http.proxy:3128` header, even when curl was told not to use a proxy. A transparent proxy may be present. HTTP is already cleartext; this is another reason for the explicit warning. `[Captured/Inference]`
 - The HTTP probe to `connectivitycheck.gstatic.com/generate_204` returned `204`, so the probe path is not a reliable portal trigger on this session. Detection must also fetch the portal root and inspect its markers. `[Captured]`
 
-## 3. Unknowns still needing a test account
+## 3. Protocol questions and captured answers
 
 | # | Question | Status | Answer / next step |
 |---|---|---|---|
@@ -100,9 +112,9 @@ The full vendor page and JavaScript are not copied into the repository. The comm
 | 12 | Cookies before login | Captured | None observed on `GET /` |
 | 13 | Cookies after login | Captured | None observed on the fresh `LIVE` response |
 | 14 | Success response | Captured | Fresh logout→login: HTTP 200 `text/xml`; `<status>LIVE</status>`; root `<requestresponse>` |
-| 15 | Invalid-password response | Partial | `<status>LOGIN</status>` from JS; exact message pending (one controlled attempt only) |
+| 15 | Invalid-credential response | Captured (generic) | HTTP 200 `text/xml`; `<status>LOGIN</status>`; “Login failed. Invalid user name/password…”; captured with a nonexistent username, so a real account's wrong password is expected to use the same generic path |
 | 16 | Maximum-login-limit response | **UNKNOWN** | Requires a safe test account or IT guidance |
-| 17 | Data/usage-limit response | **UNKNOWN** | Requires a safe test account or IT guidance |
+| 17 | Data/usage-limit response | **N/A** | Owner confirmed on 2026-12-07 that this plan does not produce a data/usage-limit response |
 | 18 | Expired-session behaviour | **UNKNOWN** | Live check uses `live?mode=192`; exact response pending. Do not use as keepalive |
 | 19 | Session lifetime / idle timeout | **UNKNOWN** | Portal JS uses a 180-second live interval; actual server policy pending |
 | 20 | User-agent sensitivity | Partial | JS sets producttype 0/1/2 by UA; desktop `0`; verify with test account |
@@ -181,7 +193,7 @@ Use `<status>` for classification, not `<message>`. The message is for the user 
 | `captured/login-request-template.txt` | Reconstructed request | From the real client JS; no credentials |
 | `captured/login-response-live.xml` | **Captured** | Fresh logout→login; `status=LIVE`; no username stored |
 | `captured/logout-response-login.xml` | **Captured** | Logout; `status=LOGIN`; message “You've signed out” |
-| `captured/login-response-login.xml` | Inferred shape | `status=LOGIN`; verify with a controlled wrong-password attempt |
+| `captured/login-response-login.xml` | **Captured** generic invalid-credential response | `status=LOGIN`; nonexistent username + invalid password; no username stored |
 | `captured/login-response-challenge.xml` | Inferred shape | `status=CHALLENGE`; v1 does not automate |
 
 Synthetic fixtures remain under `synthetic/` and are not protocol truth.
@@ -197,15 +209,16 @@ Completed:
 - [x] Logout/live-check endpoints from the client JS.
 - [x] One controlled logout returned `LOGIN`.
 - [x] Exactly one fresh `POST /login.xml` returned `LIVE`; internet restored.
+- [x] Exactly one invalid-credential POST returned the generic `LOGIN` message; no retry; internet unaffected.
 - [x] No post-login cookies observed.
 - [x] Reduced sanitized fixtures and sanitized headers.
 - [x] No credentials stored in the repo or docs; no retry.
 
 Still needed with a controlled test:
 
-- [ ] Invalid-password response and exact message; one deliberate attempt only.
+- [ ] Valid-account wrong-password confirmation (optional; the generic invalid-credential message is captured).
 - [ ] Maximum-login-limit response.
-- [ ] Data/usage-limit response.
+- [x] Data/usage-limit response — **N/A** on the college plan (owner-confirmed 2026-12-07).
 - [ ] Session expiry behaviour and live-check response.
 - [ ] User-agent confirmation.
 - [ ] Rate-limit/lockout policy.
@@ -215,20 +228,21 @@ Still needed with a controlled test:
 | Field | Value |
 |---|---|
 | Captured by | OpenCode assistant on the user’s Omarchy/Hyprland session |
-| Date | 2026-12-06 |
+| Date | 2026-12-06 (success/logout) and 2026-12-07 (invalid credential) |
 | Network | College Wi-Fi (SSID redacted) |
 | Portal | Sophos/Cyberoam captive portal on private gateway:8090 |
-| Credentials submitted | **One logout (no password) + one fresh login POST; not stored** |
-| Test account | Used for one controlled logout→login; session restored; internet verified |
+| Credentials submitted | **One logout POST (no password), one fresh login POST, and one invalid-credential POST with a nonexistent username; none stored** |
+| Test account | No dedicated account; logout/login used the owner's account and restored the session; invalid-credential used a nonexistent username |
 | Policy | Automated login confirmed allowed by the project owner on 2026-12-07; no dedicated test account provided; distribution still open |
-| Fixtures committed | Captured success + logout shapes, reduced page/headers, inferred failure/challenge shapes |
+| Fixtures committed | Captured success, logout and generic invalid-credential shapes; reduced page/headers; inferred challenge shape |
 | Reviewed by | Pending user review |
-| Next step | Invalid/limit/expiry capture (controlled); then full provider support claim |
+| Next step | Maximum-login-limit/expiry/user-agent checks if safe; then full provider support claim |
 
 ## 10. Open questions for IT / the college
 
 - **Automated authentication:** **Allowed.** Confirmed by the project owner on 2026-12-07; automated login is already done in practice. No written policy reference was supplied.
 - **Dedicated test account:** **None provided.** The controlled logout/login test used the owner's account and restored the session. Failure, limit and expiry tests still need explicit approval because they may lock that account.
+- **Data/usage limit:** **N/A.** Owner confirmed on 2026-12-07 that this plan does not produce a data/usage-limit response.
 - What is the session timeout and concurrent-session limit?
 - Is there a documented rate limit or lockout policy?
 - Is HTTPS planned for the captive portal?
@@ -236,8 +250,8 @@ Still needed with a controlled test:
 
 ## 11. Safety rules
 
-- One controlled logout plus one fresh login POST were submitted; credentials were not stored and no retry was made. The session was restored and verified.
+- One controlled logout, one fresh login POST and one invalid-credential POST were submitted; credentials were not stored and no retry was made. The session was restored and verified.
 - Do not commit raw captures, HAR files, cookies, credentials or unredacted screenshots.
-- One wrong-password attempt is enough later; never loop.
+- One invalid-credential attempt is enough; never loop. The capture used a nonexistent username to avoid touching a real account.
 - Do not use the portal’s live-check endpoint as a keepalive or session-timeout circumvention.
 - Do not bypass the portal or access other networks.

@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Capture generic invalid-credential response
+**What changed:** Sent exactly one non-retrying `POST /login.xml` to the college portal with a deliberately nonexistent username and an invalid password. Captured HTTP 200 `text/xml`: `<status>LOGIN</status>`, message “Login failed. Invalid user name/password. Please contact the administrator.”, no `Set-Cookie`, and an unaffected internet session. Replaced the inferred `docs/fixtures/sophos/captured/login-response-login.xml` with the sanitized real capture and updated the protocol doc, Phase 0 guide, fixture provenance, provider module comment, device log and decisions. Marked the data/usage-limit response as not applicable on the college plan.
+**Why:** Phase 0 needed the real invalid-credential shape instead of an inference from the portal JavaScript.
+**Impact:** The provider’s `LOGIN → InvalidCredentials` mapping now runs against a real captured fixture. This capture proves the portal’s generic invalid-credential path but not a real account’s wrong-password path; no real account was touched and no retry occurred.
+**Follow-ups:** Maximum-login-limit, expiry and user-agent checks remain. A valid-account wrong-password confirmation is optional and still requires the username plus explicit approval.
+
 ## [2026-12-07] - Confirm automated-login policy
 **What changed:** Recorded the project owner’s confirmation that automated login is allowed on the college network and is already done in practice. Updated `docs/protocol-sophos.md`, `docs/phase-0/README.md`, `docs/decisions.md` and `README.md`; the local plan/todo now separate automated-login permission from redistribution permission.
 **Why:** The Phase 0 discovery checklist required the acceptable-use answer before claiming portal support or encouraging other students to use the tool.
