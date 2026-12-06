@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 0 — fresh logout→login verified; Sophos provider implemented; live failure/limit/expiry tests pending.** There is no working application yet. The repository contains the Phase 0 capture, branding assets, the pure Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client (`konneva-net`), and the credential vault (`konneva-vault`). The provider is built against the captured `/login.xml` protocol and sanitized fixtures; invalid-password, session-limit and expiry captures are still pending.
+**Status: Phase 0 — fresh logout→login verified; Sophos provider and Linux Wi-Fi monitor implemented; live failure/limit/expiry tests pending.** There is no working application yet. The repository contains the Phase 0 capture, branding assets, the pure Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client and Linux Wi-Fi monitor (`konneva-net`), and the credential vault (`konneva-vault`). The provider is built against the captured `/login.xml` protocol and sanitized fixtures; invalid-password, session-limit and expiry captures are still pending.
 
 ## What v1 will do
 
@@ -79,6 +79,8 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
+
+The initial Linux Wi-Fi backend uses `nmcli` for an event stream plus a 15-second poll fallback. A direct NetworkManager D-Bus backend can replace it behind the same `WifiMonitor` trait later. The monitor returns SSID, IPv4, gateway, interface and default-route state; a source-address TCP preflight checks the portal path before credentials.
 
 For now, the only runnable tool is the synthetic mock portal:
 

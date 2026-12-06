@@ -20,6 +20,7 @@ All notable changes to Konneva are documented here. The format is based on [Keep
 - Conformance runner and shared scenarios: internet/no login, portal success, invalid credentials, session limit, foreign SSID, transient backoff, user retry and stop/cancel.
 - Phase 0 Sophos capture: portal root/client JS read-only, exact `/login.xml` request shape, controlled logout (`LOGIN`) and one fresh login (`LIVE`). Internet restored; no credentials stored; failure/limit/expiry still pending.
 - `konneva-provider-sophos`: detection, config validation, one-attempt `/login.xml` request builder and `LIVE`/`LOGIN`/`CHALLENGE` mapping, with contract tests against the captured/sanitized fixtures.
+- Linux Wi-Fi monitor: `nmcli` event stream + 15-second poll fallback, SSID/IPv4/gateway/default-route snapshot, foreign-interface-safe parsing and source-address TCP preflight. Live snapshot verified on Omarchy/NetworkManager.
 - Branding assets: 1024×1024 Konneva app icon in SVG and PNG.
 - Phase 0 discovery scaffolding: capture guide, protocol template, fixture layout, HAR report generator, sanitization helper, secret scan, device-test-log template, stack-decision template and threat-model draft.
 - Conformance scenario format, Windows/Linux packaging notes and a Linux `.desktop` template.

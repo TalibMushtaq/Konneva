@@ -7,15 +7,20 @@
 //! paths, URL userinfo, and credential-bearing query strings. It binds the
 //! client to the Wi-Fi IPv4 address and caps the response size.
 
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::process::Stdio;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use konneva_provider_api::{GuardRules, PortalHttp};
-use konneva_types::{ExposeSecret, HttpError, HttpObservation, SafeMsg, SecretForm};
+use konneva_types::{ExposeSecret, HttpError, HttpObservation, SafeMsg, SecretForm, WifiSnapshot};
 use reqwest::Method;
 use reqwest::redirect::Policy;
 use thiserror::Error;
+use tokio::io::AsyncBufReadExt;
+use tokio::net::TcpSocket;
+use tokio::process::Command;
 use url::{Host, Url};
 
 #[derive(Debug, Error)]
@@ -226,6 +231,460 @@ fn map_reqwest_error(error: reqwest::Error) -> HttpError {
         HttpError::Connect
     } else {
         HttpError::Other(SafeMsg::new("HTTP request failed"))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum WifiMonitorEvent {
+    Changed(WifiSnapshot),
+    Disconnected,
+    Unavailable(SafeMsg),
+}
+
+#[derive(Debug, Error)]
+pub enum NetError {
+    #[error("NetworkManager/nmcli is unavailable")]
+    Unavailable,
+    #[error("network command failed: {0}")]
+    Command(SafeMsg),
+    #[error("could not parse NetworkManager output")]
+    Parse,
+    #[error("source-address preflight failed: {0}")]
+    Preflight(SafeMsg),
+}
+
+#[async_trait]
+pub trait WifiMonitor: Send + Sync {
+    async fn start(
+        &self,
+        tx: tokio::sync::mpsc::UnboundedSender<WifiMonitorEvent>,
+    ) -> Result<MonitorHandle, NetError>;
+
+    async fn snapshot(&self) -> Result<Option<WifiSnapshot>, NetError>;
+}
+
+pub struct MonitorHandle {
+    tasks: Vec<tokio::task::JoinHandle<()>>,
+}
+
+impl MonitorHandle {
+    pub async fn stop(self) {
+        for task in self.tasks {
+            task.abort();
+            let _ = task.await;
+        }
+    }
+}
+
+/// Initial Linux backend: `nmcli` event stream plus a 15-second poll fallback.
+///
+/// A direct NetworkManager D-Bus backend can replace this later without
+/// changing the supervisor; the `WifiMonitor` trait is the boundary.
+#[cfg(target_os = "linux")]
+#[derive(Clone, Default)]
+pub struct LinuxNmcliMonitor;
+
+#[cfg(target_os = "linux")]
+#[async_trait]
+impl WifiMonitor for LinuxNmcliMonitor {
+    async fn start(
+        &self,
+        tx: tokio::sync::mpsc::UnboundedSender<WifiMonitorEvent>,
+    ) -> Result<MonitorHandle, NetError> {
+        let last = Arc::new(Mutex::new(None::<Option<WifiSnapshot>>));
+
+        match self.snapshot().await {
+            Ok(snapshot) => emit_wifi(&tx, &last, snapshot),
+            Err(error) => {
+                let _ = tx.send(WifiMonitorEvent::Unavailable(SafeMsg::new(
+                    error.to_string(),
+                )));
+            }
+        }
+
+        let mut tasks = Vec::new();
+
+        let monitor = self.clone();
+        let monitor_tx = tx.clone();
+        let monitor_last = last.clone();
+        tasks.push(tokio::spawn(async move {
+            monitor.monitor_loop(monitor_tx, monitor_last).await;
+        }));
+
+        let poller = self.clone();
+        let poll_last = last;
+        tasks.push(tokio::spawn(async move {
+            poller.poll_loop(tx, poll_last).await;
+        }));
+
+        Ok(MonitorHandle { tasks })
+    }
+
+    async fn snapshot(&self) -> Result<Option<WifiSnapshot>, NetError> {
+        snapshot_nmcli().await
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl LinuxNmcliMonitor {
+    async fn monitor_loop(
+        &self,
+        tx: tokio::sync::mpsc::UnboundedSender<WifiMonitorEvent>,
+        last: Arc<Mutex<Option<Option<WifiSnapshot>>>>,
+    ) {
+        let mut command = Command::new("nmcli");
+        command
+            .arg("monitor")
+            .env("LC_ALL", "C")
+            .env("LANG", "C")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+
+        let Ok(mut child) = command.spawn() else {
+            return;
+        };
+
+        let Some(stdout) = child.stdout.take() else {
+            let _ = child.wait().await;
+            return;
+        };
+
+        let mut lines = tokio::io::BufReader::new(stdout).lines();
+        while let Ok(Some(_line)) = lines.next_line().await {
+            if let Ok(snapshot) = self.snapshot().await {
+                emit_wifi(&tx, &last, snapshot);
+            }
+        }
+
+        let _ = child.wait().await;
+    }
+
+    async fn poll_loop(
+        &self,
+        tx: tokio::sync::mpsc::UnboundedSender<WifiMonitorEvent>,
+        last: Arc<Mutex<Option<Option<WifiSnapshot>>>>,
+    ) {
+        let mut interval = tokio::time::interval(Duration::from_secs(15));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+
+        loop {
+            interval.tick().await;
+            match self.snapshot().await {
+                Ok(snapshot) => emit_wifi(&tx, &last, snapshot),
+                Err(error) => {
+                    let _ = tx.send(WifiMonitorEvent::Unavailable(SafeMsg::new(
+                        error.to_string(),
+                    )));
+                }
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+#[derive(Clone, Default)]
+pub struct UnsupportedWifiMonitor;
+
+#[cfg(not(target_os = "linux"))]
+#[async_trait]
+impl WifiMonitor for UnsupportedWifiMonitor {
+    async fn start(
+        &self,
+        _tx: tokio::sync::mpsc::UnboundedSender<WifiMonitorEvent>,
+    ) -> Result<MonitorHandle, NetError> {
+        Err(NetError::Unavailable)
+    }
+
+    async fn snapshot(&self) -> Result<Option<WifiSnapshot>, NetError> {
+        Err(NetError::Unavailable)
+    }
+}
+
+/// Prove the portal is reachable from the Wi-Fi source address before sending
+/// credentials. This is not a substitute for the HTTP guard; it is a path check.
+pub async fn preflight_tcp_from(
+    wifi_ip: Ipv4Addr,
+    host: Ipv4Addr,
+    port: u16,
+    timeout: Duration,
+) -> Result<(), NetError> {
+    let socket = TcpSocket::new_v4()
+        .map_err(|_| NetError::Preflight(SafeMsg::new("could not create TCP socket")))?;
+    socket
+        .bind(SocketAddr::new(IpAddr::V4(wifi_ip), 0))
+        .map_err(|_| {
+            NetError::Preflight(SafeMsg::new(
+                "could not bind TCP socket to the Wi-Fi source address",
+            ))
+        })?;
+
+    match tokio::time::timeout(
+        timeout,
+        socket.connect(SocketAddr::new(IpAddr::V4(host), port)),
+    )
+    .await
+    {
+        Ok(Ok(stream)) => {
+            drop(stream);
+            Ok(())
+        }
+        Ok(Err(_)) => Err(NetError::Preflight(SafeMsg::new(
+            "TCP connect to the portal failed",
+        ))),
+        Err(_) => Err(NetError::Preflight(SafeMsg::new(
+            "TCP connect to the portal timed out",
+        ))),
+    }
+}
+
+#[cfg(target_os = "linux")]
+async fn snapshot_nmcli() -> Result<Option<WifiSnapshot>, NetError> {
+    let devices = run_command(
+        "nmcli",
+        &[
+            "-t",
+            "-f",
+            "DEVICE,TYPE,STATE,CONNECTION",
+            "device",
+            "status",
+        ],
+    )
+    .await?;
+    let Some(interface) = parse_wifi_interface(&devices) else {
+        return Ok(None);
+    };
+
+    let wifi = run_command("nmcli", &["-t", "-f", "ACTIVE,SSID", "dev", "wifi"]).await?;
+    let ssid = parse_active_ssid(&wifi).filter(|ssid| !ssid.is_empty() && ssid != "--");
+
+    let ip4 = run_command(
+        "nmcli",
+        &[
+            "-t",
+            "-f",
+            "IP4.ADDRESS,IP4.GATEWAY",
+            "device",
+            "show",
+            interface.as_str(),
+        ],
+    )
+    .await?;
+    let (ipv4, gateway) = parse_ip4(&ip4);
+
+    let routes = run_command("ip", &["route", "show", "default"])
+        .await
+        .unwrap_or_default();
+    let is_default_route = is_default_route(&routes, &interface);
+
+    Ok(Some(WifiSnapshot {
+        ssid,
+        ipv4,
+        gateway,
+        interface,
+        is_default_route,
+    }))
+}
+
+#[cfg(target_os = "linux")]
+async fn run_command(program: &str, args: &[&str]) -> Result<String, NetError> {
+    let output = Command::new(program)
+        .args(args)
+        .env("LC_ALL", "C")
+        .env("LANG", "C")
+        .output()
+        .await
+        .map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                NetError::Unavailable
+            } else {
+                NetError::Command(SafeMsg::new(format!("could not run {program}")))
+            }
+        })?;
+
+    if !output.status.success() {
+        return Err(NetError::Command(SafeMsg::new(format!(
+            "{program} exited unsuccessfully"
+        ))));
+    }
+
+    String::from_utf8(output.stdout).map_err(|_| NetError::Parse)
+}
+
+fn emit_wifi(
+    tx: &tokio::sync::mpsc::UnboundedSender<WifiMonitorEvent>,
+    last: &Arc<Mutex<Option<Option<WifiSnapshot>>>>,
+    snapshot: Option<WifiSnapshot>,
+) {
+    let Ok(mut guard) = last.lock() else {
+        return;
+    };
+
+    if guard.as_ref() == Some(&snapshot) {
+        return;
+    }
+    *guard = Some(snapshot.clone());
+
+    let event = match snapshot {
+        Some(snapshot) => WifiMonitorEvent::Changed(snapshot),
+        None => WifiMonitorEvent::Disconnected,
+    };
+    let _ = tx.send(event);
+}
+
+fn split_terse(line: &str) -> Vec<String> {
+    let mut fields = Vec::new();
+    let mut current = String::new();
+    let mut chars = line.chars();
+
+    while let Some(character) = chars.next() {
+        match character {
+            '\\' => {
+                if let Some(next) = chars.next() {
+                    current.push(next);
+                }
+            }
+            ':' => {
+                fields.push(std::mem::take(&mut current));
+            }
+            _ => current.push(character),
+        }
+    }
+
+    fields.push(current);
+    fields
+}
+
+fn parse_wifi_interface(output: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let fields = split_terse(line);
+        if fields.len() >= 3 && fields[1] == "wifi" && fields[2].starts_with("connected") {
+            Some(fields[0].clone())
+        } else {
+            None
+        }
+    })
+}
+
+fn parse_active_ssid(output: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let fields = split_terse(line);
+        if fields.len() >= 2 && fields[0] == "yes" {
+            Some(fields[1].clone())
+        } else {
+            None
+        }
+    })
+}
+
+fn parse_ip4(output: &str) -> (Option<Ipv4Addr>, Option<Ipv4Addr>) {
+    let mut ipv4 = None;
+    let mut gateway = None;
+
+    for line in output.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        let key = key.split('[').next().unwrap_or(key);
+
+        if key == "IP4.ADDRESS" {
+            let address = value.split('/').next().unwrap_or(value);
+            ipv4 = address.parse().ok();
+        } else if key == "IP4.GATEWAY" {
+            gateway = value.trim().parse().ok();
+        }
+    }
+
+    (ipv4, gateway)
+}
+
+fn is_default_route(output: &str, interface: &str) -> bool {
+    output.lines().any(|line| {
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        tokens
+            .windows(2)
+            .any(|pair| pair[0] == "dev" && pair[1] == interface)
+    })
+}
+
+#[cfg(test)]
+mod monitor_tests {
+    use super::*;
+
+    #[test]
+    fn parses_terse_escaping() {
+        assert_eq!(
+            split_terse(r"yes:Campus\:WiFi\\2"),
+            vec!["yes", "Campus:WiFi\\2"]
+        );
+    }
+
+    #[test]
+    fn parses_wifi_interface() {
+        let output = "wlan0:wifi:connected:Campus\nenp46s0:ethernet:unavailable:\n";
+        assert_eq!(parse_wifi_interface(output).as_deref(), Some("wlan0"));
+    }
+
+    #[test]
+    fn parses_active_ssid() {
+        let output = "no:Other\nyes:Campus WiFi\n";
+        assert_eq!(parse_active_ssid(output).as_deref(), Some("Campus WiFi"));
+    }
+
+    #[test]
+    fn parses_ip_and_gateway() {
+        let output = "IP4.ADDRESS[1]:192.168.141.119/19\nIP4.GATEWAY:192.168.150.1\n";
+        let (ip, gateway) = parse_ip4(output);
+        assert_eq!(ip, Some("192.168.141.119".parse().expect("IP")));
+        assert_eq!(gateway, Some("192.168.150.1".parse().expect("gateway")));
+    }
+
+    #[test]
+    fn detects_default_route() {
+        let output = "default via 192.168.150.1 dev wlan0 proto dhcp metric 600\n";
+        assert!(is_default_route(output, "wlan0"));
+        assert!(!is_default_route(output, "eth0"));
+    }
+
+    #[tokio::test]
+    async fn preflight_connects_to_a_local_listener() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener");
+        let port = listener.local_addr().expect("local addr").port();
+        let accept = tokio::spawn(async move {
+            let _ = listener.accept().await;
+        });
+
+        preflight_tcp_from(
+            "127.0.0.1".parse().expect("source"),
+            "127.0.0.1".parse().expect("host"),
+            port,
+            Duration::from_secs(2),
+        )
+        .await
+        .expect("preflight should connect");
+
+        accept.await.expect("accept task");
+    }
+
+    #[tokio::test]
+    #[ignore = "requires NetworkManager/nmcli and an active Wi-Fi connection"]
+    async fn live_nmcli_snapshot() {
+        let monitor = LinuxNmcliMonitor;
+        let snapshot = monitor
+            .snapshot()
+            .await
+            .expect("snapshot")
+            .expect("active Wi-Fi");
+        println!(
+            "interface={} ssid_present={} ip_present={} gateway_present={} default_route={}",
+            snapshot.interface,
+            snapshot.ssid.is_some(),
+            snapshot.ipv4.is_some(),
+            snapshot.gateway.is_some(),
+            snapshot.is_default_route
+        );
     }
 }
 

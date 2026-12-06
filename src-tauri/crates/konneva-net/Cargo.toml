@@ -11,8 +11,8 @@ konneva-provider-api = { path = "../konneva-provider-api" }
 konneva-types = { path = "../konneva-types" }
 reqwest.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-tokio.workspace = true
 wiremock.workspace = true

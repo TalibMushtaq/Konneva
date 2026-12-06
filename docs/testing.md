@@ -39,6 +39,7 @@
 - Vault: memory-only session round-trip, credential encode/decode, missing entries, typed error statuses. The real OS keyring round-trip is an ignored test and must be run on a desktop session.
 - Conformance: shared JSON scenarios replayed against the reducer (`cargo test -p konneva-state --test conformance`).
 - Sophos provider: detection, config validation, request shape, `LIVE` success, `LOGIN` invalid, `CHALLENGE`, CDATA status, HTTP 500, timeout and unexpected HTML.
+- Linux Wi-Fi monitor: `nmcli` terse parsing, escaped colons, SSID/IP/gateway/default-route extraction, and source-address TCP preflight. The live `nmcli` snapshot is an ignored desktop test and passed on Omarchy/NetworkManager.
 
 ## Recent evidence
 

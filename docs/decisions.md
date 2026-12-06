@@ -37,6 +37,7 @@ These are recommendations, not yet confirmed by the owner. The D0 spike still de
 |---|---|---|
 | UI stack | Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite | Proposed |
 | Linux tray backend | `linux-ksni` (SNI; click events where supported) | Proposed |
+| Linux Wi-Fi backend | Initial `nmcli` event stream + 15s poll; direct NetworkManager D-Bus later behind the same trait | Implemented initial |
 | Credential store | `keyring-core` + explicit Windows/Secret Service stores | Implemented, pending D0/desktop matrix |
 | Autostart | Small custom module (HKCU Run / XDG `.desktop`) | Proposed |
 | Update policy | No auto-update in v1 | Proposed |
