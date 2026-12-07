@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 7 — the first Windows distribution is an unsigned pilot, published as a GitHub pre-release at https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3 with SHA-256 checksums. Signing is deferred because there is no budget; review by 2027-03-31. The `.deb`/`.rpm` install in Ubuntu/Fedora containers, but GUI/tray/login are not tested; Windows 11 has been installed and is reported working on the owner’s machine; the formal SmartScreen/tray/keyring checklist is still being recorded.** Live login/recovery, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy. The compact widget and expanded dashboard are verified at 125% scale; a manual screen-reader pass remains. The `0.2.3` pilot adds a Windows Wi-Fi monitor and a guided Wi-Fi scan/setup flow. The Omarchy/Arch package is published as a direct release asset; other Linux desktop testing and AUR submission are paused for now. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match.
+**Status: Phase 7 — the first Windows distribution is an unsigned pilot, published as a GitHub pre-release at https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3 and on the website https://konneva.dartalib.tech with SHA-256 checksums. Signing is deferred because there is no budget; review by 2027-03-31. The `.deb`/`.rpm` install in Ubuntu/Fedora containers, but GUI/tray/login are not tested; Windows 11 has been installed and is reported working on the owner’s machine; the formal SmartScreen/tray/keyring checklist is still being recorded.** Live login/recovery, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy. The compact widget and expanded dashboard are verified at 125% scale; a manual screen-reader pass remains. The `0.2.3` pilot adds a Windows Wi-Fi monitor and a guided Wi-Fi scan/setup flow. The Omarchy/Arch package is published as a direct release asset; other Linux desktop testing and AUR submission are paused for now. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match.
 
 ## What v1 will do
 
@@ -47,7 +47,8 @@ See [`docs/support-matrix.md`](docs/support-matrix.md).
 
 ## Install
 
-Unsigned pilot: <https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3>
+Website: <https://konneva.dartalib.tech>  
+GitHub release: <https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3>
 
 - [`docs/install.md`](docs/install.md)
 - [`docs/uninstall.md`](docs/uninstall.md)

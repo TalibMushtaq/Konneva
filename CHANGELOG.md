@@ -11,7 +11,7 @@ All notable changes to Konneva are documented here. The format is based on [Keep
 ## [2026-12-07] - Static download website
 **What changed:** Added `website/`, a static Next.js 16 landing/download site with the Konneva brand/icon/fonts, a compact product preview, and a direct Windows installer card. The page fetches the newest published GitHub release in the browser (including pre-releases), shows the version/date/size/SHA-256 and direct asset URL, and falls back to `update.json` and a bundled version if GitHub is unavailable. The page is prerendered and has no API routes, database or environment variables. Updated the README/support matrix/device log to record the owner’s working Windows 11 run and pause Linux desktop/AUR work for now.
 **Why:** The owner wants users to install directly from a clean website instead of navigating GitHub, while avoiding a backend.
-**Impact:** Vercel can deploy from the `website/` root with its normal Next.js preset and the default `.next` output directory. The page automatically follows new GitHub releases; no redeploy is needed. The website intentionally shows Windows only while Linux desktop testing is paused.
+**Impact:** The site is deployed at https://konneva.dartalib.tech and automatically follows new GitHub releases; no redeploy is needed. It shows the Windows installer and the direct Omarchy/Arch package while other Linux desktop support is paused.
 **Follow-ups:** Deploy on Vercel, point the preferred domain at it, and verify the live page picks up the next release.
 
 ## [0.2.3] - 2026-12-07 - Update notices and fleet-safe login

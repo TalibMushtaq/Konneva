@@ -57,6 +57,7 @@
 | 2026-12-07 | Windows 11 owner run | Windows 11; version/build to be recorded | `v0.2.3` install, widget and portal login | PARTIAL — owner reports working; exact SmartScreen/tray/keyring/uninstall checklist still to record |
 | 2026-12-07 | Omarchy package build | Arch x86_64 host; Omarchy | `makepkg` 0.2.3 package, extract, `ldd` | PASS (package built, binary deps resolve) |
 | 2026-12-07 | Omarchy package install/launch | Omarchy/Arch host | `sudo pacman -U konneva-0.2.3-1-x86_64.pkg.tar.zst`; launch `/usr/bin/konneva` | PASS (installed; widget opened, Wi-Fi connected; package is unsigned) |
+| 2026-12-07 | Website deployment | Vercel custom domain | https://konneva.dartalib.tech | PASS (live; v0.2.3, Windows and Omarchy direct links render; archive links resolve) |
 
 ## Test matrix
 

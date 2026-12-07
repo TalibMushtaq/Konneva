@@ -35,6 +35,7 @@ labelled pilot lets a small group test the app while the certificate is procured
   body.
 - **Artifacts:** NSIS `.exe` (unsigned), `.deb`, `.rpm`, `SHA256SUMS.txt`,
   `UNSIGNED-PILOT.txt`.
+- **Website:** <https://konneva.dartalib.tech>
 - **Release URL:** <https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3>
 - **Status:** `v0.2.3` published 2026-12-07 as a pre-release (`v0.2.2` remains available for rollback). Windows install/SmartScreen
   and Linux GUI/tray/login still need tester reports.

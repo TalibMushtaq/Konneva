@@ -1,7 +1,8 @@
 # Install Konneva
 
 > **Status: pre-release.** The current Windows/Linux artifact is the unsigned
-> `0.2.3` pilot: <https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3>.
+> `0.2.3` pilot: <https://konneva.dartalib.tech> or the
+> [GitHub release](https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3).
 > There is no signed public release yet. A release not marked “signed” is an
 > unsigned pilot; use these instructions for a local test build too.
 

@@ -2,8 +2,8 @@
 
 ## Status: UNSIGNED PILOT
 
-Test build. Verify the SHA-256 before running; expect SmartScreen because the
-build is unsigned.
+Install from <https://konneva.dartalib.tech> or the assets below. Verify the
+SHA-256 before running; expect SmartScreen because the build is unsigned.
 
 ## What’s new
 
