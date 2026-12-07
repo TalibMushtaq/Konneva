@@ -23,6 +23,34 @@ Konneva is a small, always-resident desktop app that keeps you signed in to capt
 - Load dynamic third-party provider code or auto-update itself.
 - Render portal HTML inside the app.
 
+## Supported today
+
+This is deliberately stricter than “it builds”:
+
+| Platform / desktop | Status |
+|---|---|
+| Omarchy 4.5 / Hyprland | Live login/recovery/reconnect/tray/keyring/autostart/UI verified on a dev build |
+| Ubuntu LTS / GNOME | `.deb` install/remove verified in an Ubuntu 24.04 container; GUI/tray/login pending |
+| Fedora / GNOME | `.rpm` install/remove verified in a Fedora container; GUI/tray/login pending |
+| Arch + GNOME/KDE | Package/desktop/tray tests pending |
+| Windows 11 | Unsigned NSIS artifact published; **not installed or launched** yet |
+| Windows 10 22H2 | Best-effort, untested |
+
+Provider: **Sophos/Cyberoam** only. Login success and invalid credentials are
+verified live; maximum-login-limit and natural session expiry remain pending.
+See [`docs/support-matrix.md`](docs/support-matrix.md).
+
+## Install
+
+Unsigned pilot: <https://github.com/TalibMushtaq/Konneva/releases/tag/v0.1.0>
+
+- [`docs/install.md`](docs/install.md)
+- [`docs/uninstall.md`](docs/uninstall.md)
+- [`docs/unsigned-pilot.md`](docs/unsigned-pilot.md)
+
+The pilot is limited and unsigned. Verify its SHA-256 and expect a Windows
+SmartScreen warning. Signing is deferred because there is no budget.
+
 ## Repository layout
 
 ```text
@@ -45,6 +73,7 @@ docs/uninstall.md             Uninstall and local-data cleanup
 docs/support-matrix.md        Honest tested-platform matrix
 docs/unsigned-pilot.md        Pilot scope, warnings, replacement plan
 docs/release-process.md       Build, sign, checksum and publish process
+docs/release-audit.md         Phase 8 hardening/release audit evidence
 docs/threat-model.md          Threat model (draft)
 docs/conformance/              Shared state-machine scenario format
 packaging/                    Windows/Linux packaging and signing notes

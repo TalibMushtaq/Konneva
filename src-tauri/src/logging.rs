@@ -9,8 +9,25 @@ use konneva_redact::{LogRotation, RedactingFormat, redact_log_line};
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::fmt::format::Format;
 
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+
 pub const LOG_MAX_BYTES: u64 = 1024 * 1024;
 pub const LOG_MAX_FILES: usize = 3;
+
+fn private_dir(path: &Path) -> io::Result<()> {
+    fs::create_dir_all(path)?;
+    #[cfg(unix)]
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+    Ok(())
+}
+
+fn open_log(path: &Path) -> io::Result<File> {
+    let file = OpenOptions::new().create(true).append(true).open(path)?;
+    #[cfg(unix)]
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+    Ok(file)
+}
 
 #[derive(Clone)]
 pub struct RotatingMakeWriter {
@@ -23,9 +40,9 @@ impl RotatingMakeWriter {
     pub fn new(path: impl Into<PathBuf>) -> io::Result<Self> {
         let path = path.into();
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
+            private_dir(parent)?;
         }
-        let file = OpenOptions::new().create(true).append(true).open(&path)?;
+        let file = open_log(&path)?;
         Ok(Self {
             path: Arc::new(path),
             file: Arc::new(Mutex::new(Some(file))),
@@ -54,12 +71,7 @@ impl Write for RotatingHandle {
         }
 
         if guard.is_none() {
-            *guard = Some(
-                OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(&*self.path)?,
-            );
+            *guard = Some(open_log(&self.path)?);
         }
 
         guard.as_mut().expect("log file is open").write(buf)
@@ -158,6 +170,26 @@ mod tests {
         let text = fs::read_to_string(&path).expect("read");
         assert!(text.contains("one"));
         assert!(text.contains("two"));
+        let _ = fs::remove_dir_all(path.parent().expect("parent"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn log_file_and_directory_are_private() {
+        let path = temp_path();
+        let writer = RotatingMakeWriter::new(&path).expect("writer");
+        let mut handle = writer.make_writer();
+        handle.write_all(b"private\n").expect("write");
+        drop(handle);
+
+        let file_mode = fs::metadata(&path).expect("metadata").permissions().mode() & 0o777;
+        let dir_mode = fs::metadata(path.parent().expect("parent"))
+            .expect("metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(file_mode, 0o600);
+        assert_eq!(dir_mode, 0o700);
         let _ = fs::remove_dir_all(path.parent().expect("parent"));
     }
 

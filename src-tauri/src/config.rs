@@ -5,15 +5,31 @@
 
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use konneva_types::{Profile, SafeMsg};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use url::Url;
 
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+
 pub const CONFIG_VERSION: u32 = 1;
 pub const MIN_RECHECK_SECONDS: u64 = 30;
+
+fn ensure_private_dir(path: &Path) -> io::Result<()> {
+    fs::create_dir_all(path)?;
+    #[cfg(unix)]
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+    Ok(())
+}
+
+fn make_private(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+    Ok(())
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -193,7 +209,10 @@ impl ConfigStore {
     fn backup_and_default(&self, reason: &str) -> LoadedConfig {
         let backup = self.backup_path();
         let backup_note = match fs::copy(&self.path, &backup) {
-            Ok(_) => format!("backed up to {}", backup.display()),
+            Ok(_) => {
+                let _ = make_private(&backup);
+                format!("backed up to {}", backup.display())
+            }
             Err(error) => format!("backup failed: {error}"),
         };
 
@@ -220,7 +239,7 @@ impl ConfigStore {
     pub fn save(&self, config: &AppConfig) -> Result<(), ConfigError> {
         config.validate()?;
         if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent)?;
+            ensure_private_dir(parent)?;
         }
 
         let mut temp = self.path.clone();
@@ -230,6 +249,7 @@ impl ConfigStore {
 
         let json = serde_json::to_vec_pretty(config)?;
         fs::write(&temp, json)?;
+        make_private(&temp)?;
 
         #[cfg(target_os = "windows")]
         if self.path.exists() {
@@ -237,6 +257,7 @@ impl ConfigStore {
         }
 
         fs::rename(&temp, &self.path)?;
+        make_private(&self.path)?;
         Ok(())
     }
 }
@@ -326,5 +347,24 @@ mod tests {
         let mut config = AppConfig::default();
         config.settings.probe_endpoints = vec!["ftp://example.com/x".to_string()];
         assert!(config.validate().is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn config_file_and_directory_are_private() {
+        let (store, dir) = temp_store();
+        let mut config = AppConfig::default();
+        config.profiles.push(profile("college"));
+        store.save(&config).expect("save");
+
+        let file_mode = fs::metadata(store.path())
+            .expect("metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        let dir_mode = fs::metadata(&dir).expect("metadata").permissions().mode() & 0o777;
+        assert_eq!(file_mode, 0o600);
+        assert_eq!(dir_mode, 0o700);
+        let _ = fs::remove_dir_all(dir);
     }
 }

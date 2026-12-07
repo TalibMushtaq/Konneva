@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "No frontend permissions yet. Phase 4 adds only the commands the dashboard actually calls.",
+  "description": "Minimal window permission: receive Konneva status events. Custom IPC commands are registered explicitly in Rust.",
   "windows": ["main"],
   "permissions": ["core:event:default"]
 }

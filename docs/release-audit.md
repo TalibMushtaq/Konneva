@@ -1,0 +1,83 @@
+# Hardening and release audit
+
+**Date:** 2026-12-07  
+**Scope:** unsigned pilot `v0.1.0`; Phase 8 security/release checklist.  
+**Verdict:** pilot is releasable as a **limited unsigned pilot**; this is **not**
+a final signed v1.0 release.
+
+## Automated checks
+
+| Check | Command | Result |
+|---|---|---|
+| Format | `cargo fmt --all --check` | PASS |
+| Lints | `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
+| Rust tests | `cargo test --workspace` | **128 passed, 10 ignored** |
+| Frontend tests | `npm --prefix ui test` | **9/9 passed** |
+| Frontend build | `npm --prefix ui run build` | PASS |
+| npm audit (prod) | `npm audit --omit=dev --audit-level=moderate` | 0 vulnerabilities |
+| Cargo advisories | `cargo audit` | PASS (4 allowed unmaintained warnings in the zbus stack) |
+| Licenses/bans/sources | `cargo deny check` | PASS |
+| Core dependency guard | `scripts/check-core-deps.sh` | PASS |
+| Explicit keyring stores | `scripts/check-vault-stores.sh` | PASS |
+| Secret scan | `scripts/check-no-secrets.sh` | PASS (heuristic) |
+| Sentinel redaction | `konneva-redact` tests | PASS |
+
+## Threat-model checks
+
+| Item | Evidence |
+|---|---|
+| No plaintext credentials in config/logs | Config contains profiles/settings only; grep for password/token/cookie/secret fields is clean; live log grep for the real username/password is clean |
+| App-data permissions | `~/.config/konneva` and logs directory `0700`; `config.json` and `konneva.log` `0600` on Linux |
+| Real OS keyring in release build | `keyring-core` + `zbus-secret-service-keyring-store`/`windows-native-keyring-store`; no mock/plaintext store |
+| No auto-update / telemetry | No updater crate/plugin, no analytics/Sentry; release artifacts are manual |
+| Minimal plugins | No shell/fs/http Tauri plugins; only `tauri-plugin-single-instance` |
+| Capabilities | `core:event:default` only; custom IPC commands registered explicitly |
+| CSP | `default-src 'self'`, IPC connect only, no remote scripts, no `eval` |
+| Portal HTML not rendered | UI never loads portal URLs; “Open portal” uses the system browser |
+| Redirects/proxies disabled | Guarded client and probe tests |
+| HTTP risk disclosed | Wizard requires acceptance; dashboard/credentials/help/README warnings |
+| Credential retry safety | Reducer tests: invalid/session limit/blocked never auto-retry; failed profile survives disconnect/reconnect; 10 s minimum |
+| Single login in flight | `LoginGate` 50-thread test + reducer invariants |
+| VPN/multi-homed | `vpn_active` → `NeedsSetup(VpnActive)`; clients bind to Wi-Fi IPv4; preflight failure stops before credentials |
+| SmartScreen | **Pending:** unsigned pilot has no signature; Windows hardware test not run |
+| Second-person install | **Pending:** external person has not installed from the docs yet |
+
+## Release artifact verification
+
+`v0.1.0` pre-release assets:
+
+| Artifact | SHA-256 |
+|---|---|
+| `Konneva_0.1.0_x64-setup.exe` | `cfb9ef61b3eb8e860e78229e8a965853e64267ea59135cd0fc739468d00068ee` |
+| `Konneva_0.1.0_amd64.deb` | `e0db38ea11e88601baf0a2ad96c8b332c923fd37edbe62ccf73f569e7bbca82c` |
+| `Konneva-0.1.0-1.x86_64.rpm` | `20c6812cf78523c64aa17f42a5974f907b42a723a6df5307f64fd4a9a1c8a014` |
+
+- Checksums verified locally before upload and against the release assets.
+- `UNSIGNED-PILOT.txt` is attached to the release.
+- No code signature is present by design; OV/signing is deferred for budget.
+- `.deb`/`.rpm` install/remove passed in Ubuntu 24.04/Fedora containers; GUI,
+  tray and portal login on those distros are still unverified.
+- Windows NSIS has **not** been installed or launched.
+
+## Release checklist status
+
+| Item | Status |
+|---|---|
+| Automated tests/builds | PASS |
+| No secrets in repo/logs | PASS |
+| Explicit keyring stores | PASS |
+| No auto-update/telemetry/dynamic plugins | PASS |
+| CSP/capabilities minimal | PASS |
+| Unsigned pilot labelled + checksums | PASS |
+| Signed installer verified | N/A / deferred (pilot) |
+| Clean Windows 11 install/launch/SmartScreen | **PENDING** |
+| Ubuntu/Fedora GUI/tray/login | **PENDING** |
+| AUR package submitted | **PENDING** |
+| Second-person install from docs | **PENDING** |
+
+## Conclusion
+
+The pilot is suitable for a small tester group, not a general student release.
+Do not claim full Windows, Ubuntu or Fedora support until the pending rows have
+real-device evidence. Revisit signing at the 2027-03-31 review or when funding
+is available.

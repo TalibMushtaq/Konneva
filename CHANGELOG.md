@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Phase 8 hardening audit
+**What changed:** Ran the plan §8 security/release checklist and recorded evidence in `docs/release-audit.md`: 128 Rust tests, 9 frontend tests, fmt/clippy/deny/audit, npm audit, sentinel/secret scans, explicit keyring stores, no updater/telemetry/shell/fs/http plugins, minimal CSP/capabilities, and app-data permission checks. Hardened config/log storage to `0700` directories and `0600` files on Linux and added tests. Updated README/support/device logs and the Phase 8 todo.
+**Why:** The published pilot needs an honest hardening record before a second person installs it and before signing is revisited.
+**Impact:** Automated and security checks are green; the pilot remains unsigned and limited. Windows install/SmartScreen, Ubuntu/Fedora GUI/tray/login and the second-person install are still pending, so the final v1 exit gate is not met.
+**Follow-ups:** Collect hardware tester reports, submit the AUR package, and revisit signing/funding at the 2027-03-31 review.
+
 ## [2026-12-07] - Publish unsigned pilot v0.1.0
 **What changed:** Ran the release workflow on tag `v0.1.0`, downloaded and verified all artifacts, and published a GitHub pre-release titled “Konneva 0.1.0 — UNSIGNED PILOT” with the NSIS `.exe`, `.deb`, `.rpm`, `SHA256SUMS.txt` and `UNSIGNED-PILOT.txt`. Filled the AUR tarball SHA-256 and regenerated `.SRCINFO`. Verified `.deb`/`.rpm` install/remove in Ubuntu 24.04 and Fedora containers.
 **Why:** The owner approved an unsigned pilot and asked for a limited pre-release while signing is deferred for budget.
