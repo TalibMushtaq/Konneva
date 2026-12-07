@@ -141,7 +141,11 @@ fn setup(
         {
             Arc::new(konneva_net::LinuxNmcliMonitor)
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "windows")]
+        {
+            Arc::new(konneva_net::WindowsWifiMonitor)
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
         {
             Arc::new(konneva_net::UnsupportedWifiMonitor)
         }

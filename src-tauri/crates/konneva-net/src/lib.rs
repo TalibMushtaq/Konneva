@@ -258,6 +258,8 @@ pub enum NetError {
     Command(SafeMsg),
     #[error("could not parse NetworkManager output")]
     Parse,
+    #[error("Wi-Fi monitoring is not supported on this platform")]
+    PlatformUnsupported,
     #[error("source-address preflight failed: {0}")]
     Preflight(SafeMsg),
 }
@@ -402,12 +404,165 @@ impl WifiMonitor for UnsupportedWifiMonitor {
         &self,
         _tx: tokio::sync::mpsc::UnboundedSender<WifiMonitorEvent>,
     ) -> Result<MonitorHandle, NetError> {
-        Err(NetError::Unavailable)
+        Err(NetError::PlatformUnsupported)
     }
 
     async fn snapshot(&self) -> Result<Option<WifiSnapshot>, NetError> {
-        Err(NetError::Unavailable)
+        Err(NetError::PlatformUnsupported)
     }
+}
+
+/// Windows backend: query the WLAN adapter, connection profile and IPv4 route
+/// through the built-in PowerShell networking cmdlets.
+///
+/// `netsh` output is localized, so the query uses `Get-NetAdapter`,
+/// `Get-NetConnectionProfile`, `Get-NetIPConfiguration` and `Get-NetRoute`
+/// instead. The script is fixed; no user input is interpolated.
+#[cfg(target_os = "windows")]
+#[derive(Clone, Default)]
+pub struct WindowsWifiMonitor;
+
+#[cfg(target_os = "windows")]
+const WINDOWS_QUERY: &str = r#"$OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$wifi = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.ifType -eq 71 })[0]
+if ($null -eq $wifi) {
+  [pscustomobject]@{ wifi = $false } | ConvertTo-Json -Compress
+  exit 0
+}
+$cfg = Get-NetIPConfiguration -InterfaceIndex $wifi.ifIndex -ErrorAction SilentlyContinue
+$netProfile = Get-NetConnectionProfile -InterfaceIndex $wifi.ifIndex -ErrorAction SilentlyContinue
+$defaultRoute = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object -Property RouteMetric)[0]
+$vpn = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and ($_.ifType -eq 131 -or $_.InterfaceDescription -match 'VPN|WireGuard|TAP|TUN|Wintun') })
+$ipv4 = $null
+if ($null -ne $cfg -and $null -ne $cfg.IPv4Address) { $ipv4 = @($cfg.IPv4Address)[0].IPAddress }
+$gateway = $null
+if ($null -ne $cfg -and $null -ne $cfg.IPv4DefaultGateway) { $gateway = @($cfg.IPv4DefaultGateway)[0].NextHop }
+[pscustomobject]@{
+  wifi = $true
+  interface = $wifi.Name
+  ssid = $(if ($null -ne $netProfile) { $netProfile.Name } else { $null })
+  ipv4 = $ipv4
+  gateway = $gateway
+  defaultRoute = [bool]($null -ne $defaultRoute -and $defaultRoute.InterfaceIndex -eq $wifi.ifIndex)
+  vpnActive = [bool]($vpn.Count -gt 0)
+} | ConvertTo-Json -Compress
+"#;
+
+#[cfg(target_os = "windows")]
+#[async_trait]
+impl WifiMonitor for WindowsWifiMonitor {
+    async fn start(
+        &self,
+        tx: tokio::sync::mpsc::UnboundedSender<WifiMonitorEvent>,
+    ) -> Result<MonitorHandle, NetError> {
+        let last = Arc::new(Mutex::new(None::<Option<WifiSnapshot>>));
+
+        match self.snapshot().await {
+            Ok(snapshot) => emit_wifi(&tx, &last, snapshot),
+            Err(error) => {
+                let _ = tx.send(WifiMonitorEvent::Unavailable(SafeMsg::new(
+                    error.to_string(),
+                )));
+            }
+        }
+
+        let poller = self.clone();
+        let mut tasks = Vec::new();
+        tasks.push(tokio::spawn(async move {
+            poller.poll_loop(tx, last).await;
+        }));
+
+        Ok(MonitorHandle { tasks })
+    }
+
+    async fn snapshot(&self) -> Result<Option<WifiSnapshot>, NetError> {
+        snapshot_windows().await
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl WindowsWifiMonitor {
+    async fn poll_loop(
+        &self,
+        tx: tokio::sync::mpsc::UnboundedSender<WifiMonitorEvent>,
+        last: Arc<Mutex<Option<Option<WifiSnapshot>>>>,
+    ) {
+        let mut interval = tokio::time::interval(Duration::from_secs(15));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+
+        loop {
+            interval.tick().await;
+            match self.snapshot().await {
+                Ok(snapshot) => emit_wifi(&tx, &last, snapshot),
+                Err(error) => {
+                    let _ = tx.send(WifiMonitorEvent::Unavailable(SafeMsg::new(
+                        error.to_string(),
+                    )));
+                }
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+async fn snapshot_windows() -> Result<Option<WifiSnapshot>, NetError> {
+    let mut command = Command::new("powershell.exe");
+    command
+        .args(["-NoProfile", "-NonInteractive", "-Command", WINDOWS_QUERY])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null());
+    // Do not flash a console window from the GUI app.
+    command.creation_flags(0x0800_0000);
+
+    let output = command.output().await.map_err(|_| {
+        NetError::Command(SafeMsg::new("could not start the Windows network query"))
+    })?;
+    if !output.status.success() {
+        return Err(NetError::Command(SafeMsg::new(
+            "Windows network query failed",
+        )));
+    }
+
+    parse_windows_snapshot(&String::from_utf8_lossy(&output.stdout))
+}
+
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+fn parse_windows_snapshot(raw: &str) -> Result<Option<WifiSnapshot>, NetError> {
+    let text = raw.trim_start_matches('\u{feff}').trim();
+    let value: serde_json::Value = serde_json::from_str(text).map_err(|_| NetError::Parse)?;
+
+    if !value
+        .get("wifi")
+        .and_then(|field| field.as_bool())
+        .unwrap_or(false)
+    {
+        return Ok(None);
+    }
+
+    let text_field = |name: &str| {
+        value
+            .get(name)
+            .and_then(|field| field.as_str())
+            .map(str::to_string)
+    };
+    let ip_field = |name: &str| text_field(name).and_then(|field| field.parse::<Ipv4Addr>().ok());
+
+    Ok(Some(WifiSnapshot {
+        ssid: text_field("ssid").filter(|field| !field.is_empty()),
+        ipv4: ip_field("ipv4"),
+        gateway: ip_field("gateway"),
+        interface: text_field("interface")
+            .filter(|field| !field.is_empty())
+            .unwrap_or_else(|| "Wi-Fi".to_string()),
+        is_default_route: value
+            .get("defaultRoute")
+            .and_then(|field| field.as_bool())
+            .unwrap_or(false),
+        vpn_active: value
+            .get("vpnActive")
+            .and_then(|field| field.as_bool())
+            .unwrap_or(false),
+    }))
 }
 
 /// Prove the portal is reachable from the Wi-Fi source address before sending
@@ -937,5 +1092,50 @@ mod tests {
             .await
             .expect_err("oversized body must fail");
         assert!(matches!(error, HttpError::TooLarge));
+    }
+
+    #[test]
+    fn parses_a_windows_wifi_snapshot() {
+        let json = "\u{feff}{\"wifi\":true,\"interface\":\"Wi-Fi\",\"ssid\":\"Campus\",\"ipv4\":\"192.168.1.20\",\"gateway\":\"192.168.1.1\",\"defaultRoute\":true,\"vpnActive\":false}";
+        let snapshot = parse_windows_snapshot(json)
+            .expect("valid payload")
+            .expect("Wi-Fi is up");
+
+        assert_eq!(snapshot.ssid.as_deref(), Some("Campus"));
+        assert_eq!(snapshot.ipv4, Some(Ipv4Addr::new(192, 168, 1, 20)));
+        assert_eq!(snapshot.gateway, Some(Ipv4Addr::new(192, 168, 1, 1)));
+        assert_eq!(snapshot.interface, "Wi-Fi");
+        assert!(snapshot.is_default_route);
+        assert!(!snapshot.vpn_active);
+    }
+
+    #[test]
+    fn treats_a_missing_windows_wifi_adapter_as_disconnected() {
+        assert!(
+            parse_windows_snapshot(r#"{"wifi":false}"#)
+                .expect("valid payload")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn keeps_windows_vpn_state_and_tolerates_missing_addresses() {
+        let json = r#"{"wifi":true,"interface":"Wi-Fi","ssid":null,"ipv4":null,"gateway":null,"defaultRoute":false,"vpnActive":true}"#;
+        let snapshot = parse_windows_snapshot(json)
+            .expect("valid payload")
+            .expect("Wi-Fi is up");
+
+        assert!(snapshot.ssid.is_none());
+        assert!(snapshot.ipv4.is_none());
+        assert!(snapshot.gateway.is_none());
+        assert!(snapshot.vpn_active);
+    }
+
+    #[test]
+    fn rejects_malformed_windows_network_output() {
+        assert!(matches!(
+            parse_windows_snapshot("not json"),
+            Err(NetError::Parse)
+        ));
     }
 }
