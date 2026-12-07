@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-07 - Windows Wi-Fi detection fix
+**What changed:** Fixed the Windows Wi-Fi snapshot when `Get-NetAdapter -Physical`/`ifType` misses the connected adapter: the query now checks physical media type and interface description, prefers the adapter with a connection profile, falls back to `netsh wlan show interfaces` for the SSID, and handles UTF-16 PowerShell output. The wizard’s “Current connection” banner now uses the fresh scan result instead of only the possibly-stale status snapshot.
+**Why:** A tester connected to Wi-Fi saw “No Wi-Fi connection detected” in setup because the status snapshot had no SSID even though the network was connected.
+**Impact:** Windows setup should show the connected SSID and allow “Check connection” to pass. The app still compiles on Linux and the PowerShell/netsh path remains hardware-untested.
+**Follow-ups:** Re-test Wi-Fi scan/setup on Windows; if the PowerShell command fails, the new log line contains the PowerShell error for diagnosis.
+
 ## [0.2.1] - 2026-12-07 - Windows Wi-Fi monitor and guided setup
 **What changed:** Added `WindowsWifiMonitor`, a Windows backend that queries the active 802.11 adapter, connection-profile SSID, IPv4 address, gateway, default route and VPN adapters through built-in PowerShell networking cmdlets. The query runs with `CREATE_NO_WINDOW`, polls every 15 seconds, and parses the returned JSON. Added a `scan_wifi` command (Linux `nmcli`, Windows `netsh`) and a setup wizard that lists detected networks, defaults the portal host to `192.168.150.1`, requires the PC to be connected to the chosen SSID before continuing, and creates profiles with a 300-second recheck. Added a clear “Password saved” state to Credentials, a visible/sticky save action to Settings, a post-setup “Start at login” prompt, and a v1→v2 config migration for the old 60-second default. Changed the unsupported-platform error from the misleading “NetworkManager/nmcli is unavailable” to “Wi-Fi monitoring is not supported on this platform”.
 **Why:** The v0.2.0 Windows build used `UnsupportedWifiMonitor` and could not read the SSID/IP/gateway. The owner also asked for automatic network collection, a default portal host, a longer recheck interval, clearer saved credentials, a visible Settings save action and a startup prompt.

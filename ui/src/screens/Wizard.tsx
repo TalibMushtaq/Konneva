@@ -148,6 +148,10 @@ export function Wizard({
     }
   };
 
+  const connectedNetwork = networks.find((network) => network.connected);
+  const currentSsid = status?.ssid || connectedNetwork?.ssid || "";
+  const currentGateway = gateway || status?.gateway || "";
+
   const provider = useMemo(
     () => providers.find((item) => item.id === providerId),
     [providers, providerId],
@@ -291,8 +295,8 @@ export function Wizard({
         {step === 1 ? (
           <div className="stack">
             <Banner tone="info" title="Current connection">
-              {status?.ssid
-                ? `Connected to ${status.ssid} · gateway ${gateway || status.gateway || "unknown"}.`
+              {currentSsid
+                ? `Connected to ${currentSsid} · gateway ${currentGateway || "unknown"}.`
                 : "No Wi-Fi connection detected. Join a network from your system Wi-Fi menu."}
             </Banner>
 

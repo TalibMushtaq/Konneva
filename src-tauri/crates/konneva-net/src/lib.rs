@@ -433,13 +433,33 @@ pub struct WindowsWifiMonitor;
 
 #[cfg(target_os = "windows")]
 const WINDOWS_QUERY: &str = r#"$OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$wifi = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.ifType -eq 71 })[0]
+$candidates = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object {
+  $_.Status -eq 'Up' -and (
+    $_.ifType -eq 71 -or
+    $_.PhysicalMediaType -match '802\.11' -or
+    $_.InterfaceDescription -match 'Wi-?Fi|Wireless|WLAN|802\.11'
+  )
+})
+$wifi = $null
+$netProfile = $null
+foreach ($candidate in $candidates) {
+  $candidateProfile = Get-NetConnectionProfile -InterfaceIndex $candidate.ifIndex -ErrorAction SilentlyContinue
+  if ($null -ne $candidateProfile -and -not [string]::IsNullOrWhiteSpace($candidateProfile.Name)) {
+    $wifi = $candidate
+    $netProfile = $candidateProfile
+    break
+  }
+}
+if ($null -eq $wifi -and $candidates.Count -gt 0) { $wifi = $candidates[0] }
 if ($null -eq $wifi) {
   [pscustomobject]@{ wifi = $false } | ConvertTo-Json -Compress
   exit 0
 }
+$ssid = $null
+$ssidLine = (netsh wlan show interfaces | Select-String -Pattern '^\s*SSID\s*:' | Select-Object -First 1)
+if ($null -ne $ssidLine) { $ssid = ($ssidLine.Line -split ':',2)[1].Trim() }
+if ([string]::IsNullOrWhiteSpace($ssid) -and $null -ne $netProfile -and -not [string]::IsNullOrWhiteSpace($netProfile.Name)) { $ssid = $netProfile.Name }
 $cfg = Get-NetIPConfiguration -InterfaceIndex $wifi.ifIndex -ErrorAction SilentlyContinue
-$netProfile = Get-NetConnectionProfile -InterfaceIndex $wifi.ifIndex -ErrorAction SilentlyContinue
 $defaultRoute = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object -Property RouteMetric)[0]
 $vpn = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and ($_.ifType -eq 131 -or $_.InterfaceDescription -match 'VPN|WireGuard|TAP|TUN|Wintun') })
 $ipv4 = $null
@@ -449,7 +469,7 @@ if ($null -ne $cfg -and $null -ne $cfg.IPv4DefaultGateway) { $gateway = @($cfg.I
 [pscustomobject]@{
   wifi = $true
   interface = $wifi.Name
-  ssid = $(if ($null -ne $netProfile) { $netProfile.Name } else { $null })
+  ssid = $ssid
   ipv4 = $ipv4
   gateway = $gateway
   defaultRoute = [bool]($null -ne $defaultRoute -and $defaultRoute.InterfaceIndex -eq $wifi.ifIndex)
@@ -518,21 +538,102 @@ async fn snapshot_windows() -> Result<Option<WifiSnapshot>, NetError> {
     let mut command = Command::new("powershell.exe");
     command
         .args(["-NoProfile", "-NonInteractive", "-Command", WINDOWS_QUERY])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null());
+        .stdin(Stdio::null());
     // Do not flash a console window from the GUI app.
     command.creation_flags(0x0800_0000);
 
-    let output = command.output().await.map_err(|_| {
+    let output = command.output().await.map_err(|error| {
+        tracing::warn!(target: "konneva", "could not start the Windows network query: {error}");
         NetError::Command(SafeMsg::new("could not start the Windows network query"))
     })?;
     if !output.status.success() {
+        let stderr = decode_windows_output(&output.stderr);
+        tracing::warn!(
+            target: "konneva",
+            "Windows network query failed: {}",
+            stderr.trim()
+        );
         return Err(NetError::Command(SafeMsg::new(
             "Windows network query failed",
         )));
     }
 
-    parse_windows_snapshot(&String::from_utf8_lossy(&output.stdout))
+    let stdout = decode_windows_output(&output.stdout);
+    let parsed = parse_windows_snapshot(&stdout).inspect_err(|_| {
+        tracing::warn!(
+            target: "konneva",
+            "Windows network query returned unparseable output ({} bytes)",
+            output.stdout.len()
+        );
+    })?;
+
+    if let Some(mut snapshot) = parsed {
+        if snapshot.ssid.is_none() {
+            // Get-NetConnectionProfile occasionally has no profile for a
+            // connected Wi-Fi adapter. netsh still reports the SSID.
+            snapshot.ssid = windows_connected_ssid().await;
+        }
+        Ok(Some(snapshot))
+    } else {
+        Ok(None)
+    }
+}
+
+#[cfg(target_os = "windows")]
+async fn windows_connected_ssid() -> Option<String> {
+    let mut command = Command::new("netsh.exe");
+    command
+        .args(["wlan", "show", "interfaces"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null());
+    command.creation_flags(0x0800_0000);
+
+    let output = tokio::time::timeout(Duration::from_secs(10), command.output())
+        .await
+        .ok()?
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    parse_netsh_ssid(&decode_windows_output(&output.stdout))
+}
+
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+fn parse_netsh_ssid(raw: &str) -> Option<String> {
+    raw.lines().find_map(|line| {
+        let trimmed = line.trim();
+        if !trimmed.starts_with("SSID") || trimmed.starts_with("BSSID") {
+            return None;
+        }
+        let (_, value) = trimmed.split_once(':')?;
+        let ssid = value.trim();
+        if ssid.is_empty() {
+            None
+        } else {
+            Some(ssid.to_string())
+        }
+    })
+}
+
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+fn decode_windows_output(bytes: &[u8]) -> String {
+    let (bytes, utf16) = if bytes.starts_with(&[0xFF, 0xFE]) {
+        (&bytes[2..], true)
+    } else if bytes.len() >= 4 && bytes[1] == 0 && bytes[3] == 0 {
+        (bytes, true)
+    } else {
+        (bytes, false)
+    };
+
+    if utf16 {
+        let units: Vec<u16> = bytes
+            .chunks_exact(2)
+            .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
+            .collect();
+        String::from_utf16_lossy(&units)
+    } else {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
 }
 
 #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
@@ -659,7 +760,12 @@ fn parse_nmcli_networks(output: &str) -> Vec<WifiNetwork> {
 
 #[cfg(target_os = "windows")]
 async fn scan_networks_windows() -> Result<Vec<WifiNetwork>, NetError> {
-    let connected_ssid = snapshot_windows().await?.and_then(|snapshot| snapshot.ssid);
+    // Prefer the profile lookup, but netsh is a useful fallback when Windows
+    // does not expose a connection profile (or PowerShell output changes).
+    let connected_ssid = match snapshot_windows().await {
+        Ok(Some(snapshot)) if snapshot.ssid.is_some() => snapshot.ssid,
+        _ => windows_connected_ssid().await,
+    };
 
     let mut command = Command::new("netsh.exe");
     command
@@ -677,7 +783,7 @@ async fn scan_networks_windows() -> Result<Vec<WifiNetwork>, NetError> {
     }
 
     Ok(parse_netsh_networks(
-        &String::from_utf8_lossy(&output.stdout),
+        &decode_windows_output(&output.stdout),
         connected_ssid.as_deref(),
     ))
 }
@@ -1345,6 +1451,24 @@ mod tests {
         assert!(networks[0].connected);
         assert_eq!(networks[1].ssid, "Guest");
         assert!(networks[1].security.is_none());
+    }
+
+    #[test]
+    fn parses_the_connected_ssid_from_netsh() {
+        let output = "    Name                   : Wi-Fi\n    State                  : connected\n    SSID                   : Campus\n    BSSID                  : 00:11:22:33:44:55\n";
+        assert_eq!(parse_netsh_ssid(output).as_deref(), Some("Campus"));
+        assert!(parse_netsh_ssid("    State : disconnected\n").is_none());
+    }
+
+    #[test]
+    fn decodes_utf16_powershell_output() {
+        let text = r#"{"wifi":false}"#;
+        let mut bytes = vec![0xFF, 0xFE];
+        for unit in text.encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        assert_eq!(decode_windows_output(&bytes), text);
+        assert_eq!(decode_windows_output(text.as_bytes()), text);
     }
 
     #[test]
