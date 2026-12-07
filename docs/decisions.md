@@ -35,18 +35,20 @@ This is the short working decision log. The full rationale lives in the internal
 | Permission to distribute Konneva to other students | Automated login itself is confirmed allowed; redistribution is a separate policy question | Before release |
 | Sophos firmware/template version, if IT can provide it | Helps explain protocol changes over time | Before v1 release |
 
-## Architecture decisions proposed by the plan
+## Architecture decisions
 
-These are recommendations, not yet confirmed by the owner. The D0 spike still decides whether Tauri proceeds as planned.
+The shell and D0 evidence now cover most of the original recommendations. The
+remaining hardware gate is the Windows WLAN/IP Helper implementation.
 
 | Decision | Recommendation | Status |
 |---|---|---|
-| UI stack | Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite | Proposed |
-| Linux tray backend | `linux-ksni` (SNI; click events where supported) | Proposed |
-| Linux Wi-Fi backend | Initial `nmcli` event stream + 15s poll; direct NetworkManager D-Bus later behind the same trait | Implemented initial |
-| Credential store | `keyring-core` + explicit Windows/Secret Service stores | Implemented, pending D0/desktop matrix |
-| Autostart | Small custom module (HKCU Run / XDG `.desktop`) | Proposed |
-| Update policy | No auto-update in v1 | Proposed |
+| UI stack | Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite | Implemented shell; UI screens Phase 5 |
+| Linux tray backend | `linux-ksni` (SNI; click events where supported) | Implemented and verified on Omarchy/Quickshell |
+| Linux Wi-Fi backend | `nmcli` event stream + 15s poll, plus direct NetworkManager D-Bus behind the same trait | Implemented |
+| Credential store | `keyring-core` + explicit Windows/Secret Service stores | Implemented; Windows round-trip pending hardware |
+| Autostart | Small custom module (HKCU Run / XDG `.desktop`) | Implemented; Windows read-back pending hardware |
+| Update policy | No auto-update in v1 | Confirmed |
+| Single instance | Tauri single-instance plugin | Implemented |
 
 ## How to record a decision
 

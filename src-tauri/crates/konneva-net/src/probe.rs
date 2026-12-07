@@ -42,6 +42,23 @@ impl ProbeEndpoint {
             expected_body: expected_body.map(str::to_string),
         }
     }
+
+    /// Build an endpoint from the settings list, inferring the common checks.
+    pub fn from_url(url: &str) -> Result<Self, url::ParseError> {
+        let parsed = Url::parse(url)?;
+        let (expected_status, expected_body) = if url.contains("generate_204") {
+            (204, None)
+        } else if url.contains("success.txt") {
+            (200, Some("success".to_string()))
+        } else {
+            (200, None)
+        };
+        Ok(Self {
+            url: parsed,
+            expected_status,
+            expected_body,
+        })
+    }
 }
 
 /// Default probes: two independent operators plus a body-checked endpoint.

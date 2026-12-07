@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "No frontend permissions yet. Phase 4 adds only the commands the dashboard actually calls.",
   "windows": ["main"],
-  "permissions": []
+  "permissions": ["core:event:default"]
 }

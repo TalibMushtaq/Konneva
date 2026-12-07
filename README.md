@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 3 — the pure core, Sophos provider and keyring are complete; Linux now has a direct NetworkManager D-Bus monitor, credential-free probes, source binding, VPN refusal and a preflight-failure state.** Windows WLAN/IP Helper, real Wi-Fi transition tests, Ethernet multi-homing and the app shell remain. The fresh logout→login path and the portal’s generic invalid-credential response are verified live. The provider is unit-tested against sanitized and synthetic fixtures, including the 15 portal scenarios; maximum-login-limit and session-expiry still need controlled live confirmation, and the college plan has no data/usage-limit response. The repository contains the Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client, Linux Wi-Fi monitors and probe client (`konneva-net`), the credential vault (`konneva-vault`), a test-only `konneva-testkit`, and a bare Tauri window with a Vite/React placeholder. Tray, supervisor, autostart and the real dashboard are Phase 4/5.
+**Status: Phase 4 — the app shell runs headless-to-tray on Omarchy with a supervisor, config, tray, autostart, single instance, file logging and IPC commands. The dashboard is still a minimal status panel (Phase 5).** The fresh logout→login path and the portal’s generic invalid-credential response are verified live. The provider is unit-tested against sanitized and synthetic fixtures, including the 15 portal scenarios; maximum-login-limit and session-expiry still need controlled live confirmation, and the college plan has no data/usage-limit response. The repository contains the Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client, Linux Wi-Fi monitors and probe client (`konneva-net`), the credential vault (`konneva-vault`), a test-only `konneva-testkit`, and the Tauri shell with tray, supervisor, autostart and IPC (`src-tauri/src`). Windows WLAN, real Wi-Fi transitions, Ethernet multi-homing and the full UI remain.
 
 ## What v1 will do
 
@@ -27,6 +27,7 @@ Konneva is a small, always-resident desktop app that keeps you signed in to capt
 
 ```text
 src-tauri/                    Tauri app package + Rust workspace
+src-tauri/src/                Shell: supervisor, tray, config, autostart, IPC
 src-tauri/crates/             Core, provider, network, vault and testkit crates
 ui/                           Vite + React + TypeScript dashboard
 assets/branding/              App icon source files
@@ -38,6 +39,7 @@ docs/stack-decision.md        D0 spike result template
 docs/toolchain.md             Verified tool versions and prerequisites
 docs/keyring.md               Keyring backends, diagnostics and troubleshooting
 docs/network.md               Wi-Fi monitors, probes, VPN and source binding
+docs/autostart.md             Windows/Linux autostart and Hyprland notes
 docs/threat-model.md          Threat model (draft)
 docs/conformance/              Shared state-machine scenario format
 packaging/                    Windows/Linux packaging and signing notes
@@ -79,7 +81,7 @@ See [`docs/keyring.md`](docs/keyring.md) for the backend names, diagnostics, ses
 
 ## Development
 
-The stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The Tauri app package and Rust workspace live in `src-tauri/`; the dashboard is `ui/`. Verified tool versions and platform prerequisites are in [`docs/toolchain.md`](docs/toolchain.md). The window is hidden by default in production and shown automatically in debug builds until the tray exists.
+The stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The Tauri app package and Rust workspace live in `src-tauri/`; the dashboard is `ui/`. Verified tool versions and platform prerequisites are in [`docs/toolchain.md`](docs/toolchain.md). The window starts hidden and is shown from the tray; debug builds and first-run/no-tray cases show it. `--autostart` starts minimized. Closing the window hides it and leaves the supervisor running.
 
 On a fresh clone, run `npm --prefix ui ci && npm --prefix ui run build` before the Rust commands: the Tauri context embeds `ui/dist` at compile time.
 
@@ -98,7 +100,12 @@ npm --prefix ui run build
 
 # Desktop shell (Vite on :1420 + Tauri window)
 cd src-tauri && ../ui/node_modules/.bin/tauri dev
+
+# Start minimized (tray)
+cd src-tauri && cargo run -- --autostart
 ```
+
+The shell owns one supervisor task: it runs the reducer, starts the Wi-Fi monitor, probes, logs in through the guarded client, schedules timers, and updates the tray/UI from one shared status snapshot. IPC commands cover status, monitoring, login, credentials (write-only password), profiles, providers, settings, logs, keyring retry and quit. Logs are redacted and size-rotated; autostart lives in [`docs/autostart.md`](docs/autostart.md).
 
 The Linux Wi-Fi backend uses `nmcli` for an event stream plus a 15-second poll fallback. A direct NetworkManager D-Bus backend is also available behind the same `WifiMonitor` trait. The monitor returns SSID, IPv4, gateway, interface, default-route and VPN state. Probes are credential-free and bound to the Wi-Fi IPv4; they contact third-party connectivity endpoints, which is documented in [`docs/network.md`](docs/network.md). A source-address TCP preflight checks the portal path before credentials, and an active VPN or failed preflight stops the flow with a setup message instead of bypassing it.
 

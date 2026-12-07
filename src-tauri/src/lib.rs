@@ -1,24 +1,222 @@
 //! Tauri shell bootstrap for Konneva.
 //!
-//! Phase 0.4 only proves the window, CSP and build wiring. The supervisor,
-//! tray, IPC commands and autostart land in Phase 4; keep this file thin until
-//! those pieces exist so the startup path stays easy to audit.
+//! The supervisor owns the reducer; the tray and window are thin clients of
+//! the shared status snapshot. The webview never talks to a portal.
 
-use tauri::Manager;
+mod autostart;
+mod commands;
+mod config;
+mod logging;
+mod registry;
+mod runtime;
+mod status;
+mod supervisor;
+mod tray;
+
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+use konneva_state::Event;
+use konneva_types::{KeyringStatus, SafeMsg};
+use konneva_vault::{CredentialVault, KeyringDiagnostics, OsKeyringVault, SessionVault};
+use tauri::{Emitter, Manager, WindowEvent};
+
+use crate::config::ConfigStore;
+use crate::registry::ProviderRegistry;
+use crate::runtime::Runtime;
+use crate::status::{StatusSnapshot, tray_from_label};
+use crate::supervisor::SupervisorUpdate;
 
 pub fn run() {
-    tauri::Builder::default()
-        .setup(|app| {
-            // The shipped window starts hidden so the tray can show it lazily
-            // (Phase 4). There is no tray yet, so a debug build opens it to keep
-            // `cargo tauri dev` useful during the scaffold phase.
-            #[cfg(debug_assertions)]
-            if let Some(window) = app.get_webview_window("main") {
-                window.show()?;
-            }
+    let autostart_flag = std::env::args().any(|arg| arg == "--autostart");
 
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .setup(move |app| {
+            setup(app, autostart_flag)?;
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                // Closing the dashboard must not stop the supervisor.
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_status,
+            commands::start_monitoring,
+            commands::stop_monitoring,
+            commands::login_now,
+            commands::test_login,
+            commands::save_credentials,
+            commands::clear_credentials,
+            commands::get_credential_status,
+            commands::list_profiles,
+            commands::save_profile,
+            commands::delete_profile,
+            commands::list_providers,
+            commands::get_settings,
+            commands::set_settings,
+            commands::get_autostart,
+            commands::set_autostart,
+            commands::get_hyprland_snippet,
+            commands::get_log,
+            commands::retry_keyring,
+            commands::open_portal,
+            commands::quit,
+        ])
         .run(tauri::generate_context!())
         .expect("failed to start the Konneva desktop shell");
+}
+
+fn setup(app: &mut tauri::App, autostart_flag: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let config_dir = app.path().config_dir()?.join("konneva");
+    let data_dir = app.path().local_data_dir()?.join("konneva");
+    let config_store = ConfigStore::new(config_dir.join("config.json"));
+    let loaded = config_store.load();
+    let config = loaded.config;
+
+    let log_path = data_dir.join("logs").join("konneva.log");
+    let _ = logging::init(&log_path, &config.settings.log_level);
+    if let Some(warning) = &loaded.warning {
+        tracing::warn!(target: "konneva", "{}", warning.as_str());
+    }
+
+    let registry = Arc::new(ProviderRegistry::default());
+    let (vault, initial_keyring): (Arc<dyn CredentialVault>, KeyringDiagnostics) =
+        match OsKeyringVault::new_default() {
+            Ok(vault) => {
+                let diagnostics = vault.diagnostics();
+                (Arc::new(vault), diagnostics)
+            }
+            Err(error) => {
+                tracing::warn!(target: "konneva", "OS keyring unavailable: {error}");
+                let fallback = SessionVault::new();
+                (
+                    Arc::new(fallback),
+                    KeyringDiagnostics {
+                        backend: "session-memory",
+                        status: KeyringStatus::Unavailable,
+                        dbus_name: None,
+                        detail: Some(SafeMsg::new(error.to_string())),
+                    },
+                )
+            }
+        };
+
+    let initial_status = StatusSnapshot {
+        keyring: initial_keyring.into(),
+        ..StatusSnapshot::default()
+    };
+
+    let status = Arc::new(std::sync::RwLock::new(initial_status));
+    let config = Arc::new(tokio::sync::RwLock::new(config));
+    let (updates_tx, mut updates_rx) = tokio::sync::mpsc::unbounded_channel();
+
+    let monitor: Arc<dyn konneva_net::WifiMonitor> = {
+        #[cfg(target_os = "linux")]
+        {
+            Arc::new(konneva_net::LinuxNmcliMonitor)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            Arc::new(konneva_net::UnsupportedWifiMonitor)
+        }
+    };
+
+    let supervisor = tauri::async_runtime::block_on(async {
+        supervisor::spawn(
+            config.clone(),
+            registry.clone(),
+            vault.clone(),
+            monitor,
+            status.clone(),
+            updates_tx,
+        )
+    });
+
+    let autostart =
+        autostart::Autostart::new(std::env::current_exe().unwrap_or_else(|_| "konneva".into()));
+
+    app.manage(Runtime {
+        config: config.clone(),
+        config_store,
+        registry,
+        vault: vault.clone(),
+        status: status.clone(),
+        supervisor: Arc::new(supervisor),
+        autostart,
+        log_path,
+        tray_available: Arc::new(AtomicBool::new(false)),
+    });
+
+    let handle = app.handle().clone();
+    tauri::async_runtime::spawn(async move {
+        while let Some(update) = updates_rx.recv().await {
+            match update {
+                SupervisorUpdate::Status => {
+                    let Some(runtime) = handle.try_state::<Runtime>() else {
+                        continue;
+                    };
+                    let status = runtime
+                        .status
+                        .read()
+                        .map(|status| status.clone())
+                        .unwrap_or_default();
+                    if runtime.tray_available() {
+                        tray::update(&handle, tray_from_label(&status.tray_state));
+                    }
+                    let _ = handle.emit("konneva://status", status);
+                }
+                SupervisorUpdate::Notification(message) => {
+                    let _ = handle.emit("konneva://notification", message.as_str());
+                }
+            }
+        }
+    });
+
+    let tray_ok = match tray::build(app.handle()) {
+        Ok(()) => true,
+        Err(error) => {
+            tracing::warn!(target: "konneva", "tray unavailable: {error}");
+            false
+        }
+    };
+
+    if let Some(runtime) = app.try_state::<Runtime>() {
+        runtime
+            .tray_available
+            .store(tray_ok, std::sync::atomic::Ordering::Release);
+    }
+
+    let should_show_window = !tray_ok
+        || (!autostart_flag
+            && (app
+                .try_state::<Runtime>()
+                .and_then(|runtime| {
+                    runtime
+                        .config
+                        .try_read()
+                        .ok()
+                        .map(|config| config.profiles.is_empty())
+                })
+                .unwrap_or(true)
+                || cfg!(debug_assertions)));
+
+    if should_show_window && let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+    }
+
+    if let Some(runtime) = app.try_state::<Runtime>() {
+        runtime.send(Event::UserStart);
+    }
+
+    Ok(())
 }

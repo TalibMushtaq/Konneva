@@ -1,0 +1,662 @@
+//! One supervisor task owns the reducer and runs its effects.
+//!
+//! Events arrive from Wi-Fi monitors, timers, the UI and the credential vault.
+//! Effects spawn short-lived probe/login tasks and feed results back as events.
+
+use std::net::Ipv4Addr;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use konneva_net::{
+    GuardedClientConfig, GuardedHttpClient, MonitorHandle, ProbeClient, ProbeConfig, ProbeEndpoint,
+    WifiMonitor, WifiMonitorEvent, preflight_tcp_from,
+};
+use konneva_provider_api::{LoginContext, PortalHttp};
+use konneva_state::{
+    AppState, Effect, Event, LogLevel, LoginGate, SetupReason, StateMachine, WifiEvent,
+};
+use konneva_types::{ProbeClass, Profile, SafeMsg};
+use konneva_vault::CredentialVault;
+use tokio::sync::{mpsc, watch};
+use tokio::task::JoinHandle;
+use url::Url;
+
+use crate::config::AppConfig;
+use crate::registry::ProviderRegistry;
+use crate::status::{StatusSnapshot, now_ms};
+
+#[derive(Clone, Debug)]
+pub enum SupervisorUpdate {
+    Status,
+    Notification(SafeMsg),
+}
+
+pub struct SupervisorHandle {
+    events: mpsc::UnboundedSender<Event>,
+    shutdown: watch::Sender<bool>,
+    join: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl SupervisorHandle {
+    pub fn send(&self, event: Event) {
+        let _ = self.events.send(event);
+    }
+
+    pub async fn shutdown(&self) {
+        let _ = self.shutdown.send(true);
+        let join = self.join.lock().ok().and_then(|mut join| join.take());
+        if let Some(join) = join {
+            let _ = join.await;
+        }
+    }
+}
+
+struct GateGuard(Arc<LoginGate>);
+
+impl Drop for GateGuard {
+    fn drop(&mut self) {
+        self.0.finish();
+    }
+}
+
+pub struct Supervisor {
+    state: StateMachine,
+    config: Arc<tokio::sync::RwLock<AppConfig>>,
+    registry: Arc<ProviderRegistry>,
+    vault: Arc<dyn CredentialVault>,
+    monitor: Arc<dyn WifiMonitor>,
+    status: Arc<std::sync::RwLock<StatusSnapshot>>,
+    updates: mpsc::UnboundedSender<SupervisorUpdate>,
+    events: mpsc::UnboundedSender<Event>,
+    monitor_handle: Option<MonitorHandle>,
+    monitor_forward: Option<JoinHandle<()>>,
+    probe_task: Option<JoinHandle<()>>,
+    login_task: Option<JoinHandle<()>>,
+    retry_timer: Option<JoinHandle<()>>,
+    probe_timer: Option<JoinHandle<()>>,
+    login_gate: Arc<LoginGate>,
+    probe_label: Option<String>,
+    last_login_ms: Option<u64>,
+    last_state: String,
+}
+
+pub fn spawn(
+    config: Arc<tokio::sync::RwLock<AppConfig>>,
+    registry: Arc<ProviderRegistry>,
+    vault: Arc<dyn CredentialVault>,
+    monitor: Arc<dyn WifiMonitor>,
+    status: Arc<std::sync::RwLock<StatusSnapshot>>,
+    updates: mpsc::UnboundedSender<SupervisorUpdate>,
+) -> SupervisorHandle {
+    let (events_tx, events_rx) = mpsc::unbounded_channel();
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+
+    let initial_profiles = config
+        .try_read()
+        .map(|config| config.profiles.clone())
+        .unwrap_or_default();
+    let state = StateMachine::with_providers(initial_profiles, registry.ids());
+
+    let supervisor = Supervisor {
+        state,
+        config,
+        registry,
+        vault,
+        monitor,
+        status,
+        updates,
+        events: events_tx.clone(),
+        monitor_handle: None,
+        monitor_forward: None,
+        probe_task: None,
+        login_task: None,
+        retry_timer: None,
+        probe_timer: None,
+        login_gate: Arc::new(LoginGate::default()),
+        probe_label: None,
+        last_login_ms: None,
+        last_state: "Stopped".to_string(),
+    };
+
+    let join = tokio::spawn(supervisor.run(events_rx, shutdown_rx));
+    SupervisorHandle {
+        events: events_tx,
+        shutdown: shutdown_tx,
+        join: Mutex::new(Some(join)),
+    }
+}
+
+impl Supervisor {
+    async fn run(
+        mut self,
+        mut events: mpsc::UnboundedReceiver<Event>,
+        mut shutdown: watch::Receiver<bool>,
+    ) {
+        loop {
+            tokio::select! {
+                _ = shutdown.changed() => {
+                    if *shutdown.borrow() {
+                        break;
+                    }
+                }
+                event = events.recv() => {
+                    let Some(event) = event else { break };
+                    if let Event::ProbeFinished(class) = &event {
+                        self.probe_label = Some(probe_label(*class).to_string());
+                    }
+                    if matches!(
+                        &event,
+                        Event::LoginFinished(
+                            konneva_provider_api::LoginResult::Success
+                                | konneva_provider_api::LoginResult::AlreadyAuthenticated
+                        )
+                    ) {
+                        self.last_login_ms = Some(now_ms());
+                    }
+                    let is_shutdown = matches!(event, Event::Shutdown);
+                    let effects = self.state.reduce(event);
+                    self.handle_effects(effects).await;
+                    if is_shutdown {
+                        break;
+                    }
+                }
+            }
+        }
+
+        self.cleanup().await;
+    }
+
+    async fn handle_effects(&mut self, effects: Vec<Effect>) {
+        for effect in effects {
+            match effect {
+                Effect::StartMonitor => self.start_monitor().await,
+                Effect::StopMonitor => self.stop_monitor().await,
+                Effect::Probe { profile_id } => self.spawn_probe(profile_id),
+                Effect::Login { profile_id } => self.spawn_login(profile_id),
+                Effect::CancelInFlight => {
+                    abort(&mut self.probe_task);
+                    abort(&mut self.login_task);
+                }
+                Effect::ScheduleRetry { delay_ms } => {
+                    self.set_next_check(delay_ms);
+                    schedule(
+                        &mut self.retry_timer,
+                        delay_ms,
+                        Event::RetryTimerFired,
+                        &self.events,
+                    );
+                }
+                Effect::CancelRetry => {
+                    abort(&mut self.retry_timer);
+                    self.set_next_check_clear();
+                }
+                Effect::ScheduleProbe { delay_ms } => {
+                    self.set_next_check(delay_ms);
+                    schedule(
+                        &mut self.probe_timer,
+                        delay_ms,
+                        Event::ProbeTimerFired,
+                        &self.events,
+                    );
+                }
+                Effect::TrayState(_) => self.refresh_status(),
+                Effect::Notify(message) => {
+                    let _ = self
+                        .updates
+                        .send(SupervisorUpdate::Notification(message.clone()));
+                    self.set_message(message);
+                }
+                Effect::Log { level, message } => match level {
+                    LogLevel::Info => tracing::info!(target: "konneva", "{}", message.as_str()),
+                    LogLevel::Warn => tracing::warn!(target: "konneva", "{}", message.as_str()),
+                },
+                Effect::RequestSetup { reason } => {
+                    self.set_setup(reason);
+                }
+                Effect::RequestCredentials { .. } => {
+                    self.set_message(SafeMsg::new("Credentials are required"));
+                }
+            }
+        }
+        self.refresh_status();
+    }
+
+    async fn start_monitor(&mut self) {
+        if self.monitor_handle.is_some() {
+            return;
+        }
+
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        match self.monitor.start(tx).await {
+            Ok(handle) => {
+                self.monitor_handle = Some(handle);
+                let events = self.events.clone();
+                self.monitor_forward = Some(tokio::spawn(async move {
+                    while let Some(event) = rx.recv().await {
+                        let event = match event {
+                            WifiMonitorEvent::Changed(snapshot) => {
+                                Event::WifiChanged(WifiEvent::Changed(snapshot))
+                            }
+                            WifiMonitorEvent::Disconnected => {
+                                Event::WifiChanged(WifiEvent::Disconnected)
+                            }
+                            WifiMonitorEvent::Unavailable(message) => {
+                                Event::WifiChanged(WifiEvent::Unavailable(message))
+                            }
+                        };
+                        if events.send(event).is_err() {
+                            break;
+                        }
+                    }
+                }));
+            }
+            Err(error) => {
+                let _ = self
+                    .events
+                    .send(Event::SetupRequired(SetupReason::NetworkUnavailable));
+                tracing::warn!(target: "konneva", "Wi-Fi monitor failed: {error}");
+            }
+        }
+    }
+
+    async fn stop_monitor(&mut self) {
+        abort(&mut self.monitor_forward);
+        if let Some(handle) = self.monitor_handle.take() {
+            handle.stop().await;
+        }
+    }
+
+    fn spawn_probe(&mut self, profile_id: String) {
+        abort(&mut self.probe_task);
+        let events = self.events.clone();
+        let config = self.config.clone();
+        let snapshot = self.state.last_wifi().cloned();
+        let status = self.status.clone();
+        let updates = self.updates.clone();
+
+        self.probe_task = Some(tokio::spawn(async move {
+            let Some(snapshot) = snapshot else {
+                let _ = events.send(Event::ProbeFinished(ProbeClass::NoInternet));
+                return;
+            };
+            let Some(wifi_ip) = snapshot.ipv4 else {
+                let _ = events.send(Event::ProbeFinished(ProbeClass::NoInternet));
+                return;
+            };
+
+            let (settings, profile) = {
+                let config = config.read().await;
+                (
+                    config.settings.clone(),
+                    config
+                        .profiles
+                        .iter()
+                        .find(|profile| profile.id == profile_id)
+                        .cloned(),
+                )
+            };
+            let endpoints: Vec<ProbeEndpoint> = settings
+                .probe_endpoints
+                .iter()
+                .filter_map(|url| ProbeEndpoint::from_url(url).ok())
+                .collect();
+
+            let portal_url = portal_url_from_profile(profile.as_ref());
+
+            let mut probe_config = ProbeConfig::new(wifi_ip);
+            probe_config.endpoints = endpoints;
+            probe_config.portal_url = portal_url;
+
+            let report = match ProbeClient::new(probe_config) {
+                Ok(client) => client.probe().await,
+                Err(_) => {
+                    let _ = events.send(Event::ProbeFinished(ProbeClass::NoInternet));
+                    return;
+                }
+            };
+
+            if let Ok(mut status) = status.write() {
+                status.probe = Some(probe_label(report.class).to_string());
+            }
+            let _ = updates.send(SupervisorUpdate::Status);
+            let _ = events.send(Event::ProbeFinished(report.class));
+        }));
+    }
+
+    fn spawn_login(&mut self, profile_id: String) {
+        abort(&mut self.login_task);
+        let events = self.events.clone();
+        let config = self.config.clone();
+        let registry = self.registry.clone();
+        let vault = self.vault.clone();
+        let snapshot = self.state.last_wifi().cloned();
+        let gate = self.login_gate.clone();
+
+        self.login_task = Some(tokio::spawn(async move {
+            if !gate.try_begin() {
+                return;
+            }
+            let _permit = GateGuard(gate);
+
+            let profile = config
+                .read()
+                .await
+                .profiles
+                .iter()
+                .find(|profile| profile.id == profile_id)
+                .cloned();
+            let Some(profile) = profile else {
+                let _ = events.send(Event::SetupRequired(SetupReason::NoProfile));
+                return;
+            };
+
+            let Some(provider) = registry.get(&profile.provider) else {
+                let _ = events.send(Event::SetupRequired(SetupReason::MissingProvider));
+                return;
+            };
+
+            let credentials = match vault.load(&profile.credential_ref) {
+                Ok(Some(credentials)) => credentials,
+                Ok(None) => {
+                    let _ = events.send(Event::SetupRequired(SetupReason::MissingCredentials));
+                    return;
+                }
+                Err(error) => {
+                    let _ = events.send(Event::SetupRequired(setup_for_vault_error(&error)));
+                    return;
+                }
+            };
+
+            let Some(snapshot) = snapshot else {
+                let _ = events.send(Event::PreflightFailed(SafeMsg::new(
+                    "no Wi-Fi snapshot is available",
+                )));
+                return;
+            };
+            let Some(wifi_ip) = snapshot.ipv4 else {
+                let _ = events.send(Event::PreflightFailed(SafeMsg::new(
+                    "no Wi-Fi IPv4 address is available",
+                )));
+                return;
+            };
+            let Some((host, port)) = portal_endpoint(&profile) else {
+                let _ = events.send(Event::SetupRequired(SetupReason::MissingProvider));
+                return;
+            };
+
+            if preflight_tcp_from(wifi_ip, host, port, Duration::from_secs(3))
+                .await
+                .is_err()
+            {
+                let _ = events.send(Event::PreflightFailed(SafeMsg::new(
+                    "TCP connect to the portal failed",
+                )));
+                return;
+            }
+
+            let rules = provider.guard_rules(&profile.provider_config);
+            let client = match GuardedHttpClient::new(GuardedClientConfig::new(wifi_ip, rules)) {
+                Ok(client) => client,
+                Err(_) => {
+                    let _ = events.send(Event::LoginFinished(
+                        konneva_provider_api::LoginResult::Unexpected(SafeMsg::new(
+                            "could not build the guarded HTTP client",
+                        )),
+                    ));
+                    return;
+                }
+            };
+
+            let Ok(portal_url) = Url::parse(&format!("http://{host}:{port}/")) else {
+                let _ = events.send(Event::SetupRequired(SetupReason::MissingProvider));
+                return;
+            };
+            let context = LoginContext {
+                config: profile.provider_config.clone(),
+                snapshot,
+                portal_url,
+                http: Arc::new(client) as Arc<dyn PortalHttp>,
+                now_ms: now_ms(),
+            };
+
+            let result = provider.login(&context, &credentials).await;
+            let _ = events.send(Event::LoginFinished(result));
+        }));
+    }
+
+    fn refresh_status(&mut self) {
+        let profile_name = self
+            .state
+            .active_profile()
+            .map(|profile| profile.name.clone());
+        let mut next =
+            StatusSnapshot::from_state(self.state.state(), profile_name, self.state.last_wifi());
+
+        if let Ok(previous) = self.status.read() {
+            next.keyring = previous.keyring.clone();
+            next.tray_available = previous.tray_available;
+            next.message = previous.message.clone();
+        }
+        next.probe = self.probe_label.clone();
+        next.last_login_ms = self.last_login_ms;
+        if matches!(self.state.state(), AppState::Connected { .. }) {
+            self.probe_label = Some("internet".to_string());
+            next.probe = self.probe_label.clone();
+        } else if matches!(self.state.state(), AppState::PortalDetected { .. }) {
+            self.probe_label = Some("portal".to_string());
+            next.probe = self.probe_label.clone();
+        }
+
+        if let Ok(mut status) = self.status.write() {
+            // Preserve the next-check timestamp set by the timer effects.
+            next.next_check_ms = status.next_check_ms;
+            if next.state != self.last_state {
+                tracing::info!(
+                    target: "konneva",
+                    "state -> {} profile={:?}",
+                    next.state,
+                    next.profile_id
+                );
+                self.last_state = next.state.clone();
+            }
+            *status = next;
+        }
+        let _ = self.updates.send(SupervisorUpdate::Status);
+    }
+
+    fn set_next_check(&self, delay_ms: u64) {
+        if let Ok(mut status) = self.status.write() {
+            status.next_check_ms = Some(now_ms().saturating_add(delay_ms));
+        }
+    }
+
+    fn set_next_check_clear(&self) {
+        if let Ok(mut status) = self.status.write() {
+            status.next_check_ms = None;
+        }
+    }
+
+    fn set_message(&self, message: SafeMsg) {
+        if let Ok(mut status) = self.status.write() {
+            status.message = Some(message.as_str().to_string());
+        }
+    }
+
+    fn set_setup(&self, reason: SetupReason) {
+        if let Ok(mut status) = self.status.write() {
+            status.setup_reason = Some(format!("{reason:?}"));
+        }
+    }
+
+    async fn cleanup(&mut self) {
+        abort(&mut self.probe_task);
+        abort(&mut self.login_task);
+        abort(&mut self.retry_timer);
+        abort(&mut self.probe_timer);
+        abort(&mut self.monitor_forward);
+        if let Some(handle) = self.monitor_handle.take() {
+            handle.stop().await;
+        }
+        if let Ok(mut status) = self.status.write() {
+            status.state = "Stopped".to_string();
+            status.tray_state = "stopped".to_string();
+            status.next_check_ms = None;
+        }
+        let _ = self.updates.send(SupervisorUpdate::Status);
+    }
+}
+
+fn abort(task: &mut Option<JoinHandle<()>>) {
+    if let Some(task) = task.take() {
+        task.abort();
+    }
+}
+
+fn schedule(
+    slot: &mut Option<JoinHandle<()>>,
+    delay_ms: u64,
+    event: Event,
+    events: &mpsc::UnboundedSender<Event>,
+) {
+    abort(slot);
+    let events = events.clone();
+    *slot = Some(tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+        let _ = events.send(event);
+    }));
+}
+
+fn portal_url_from_profile(profile: Option<&Profile>) -> Option<Url> {
+    let profile = profile?;
+    let (host, port) = portal_endpoint(profile)?;
+    Url::parse(&format!("http://{host}:{port}/")).ok()
+}
+
+fn portal_endpoint(profile: &Profile) -> Option<(Ipv4Addr, u16)> {
+    let host = profile
+        .provider_config
+        .get_str("portalHost")?
+        .parse()
+        .ok()?;
+    let port = profile
+        .provider_config
+        .get_u16("portalPort")
+        .unwrap_or(8090);
+    Some((host, port))
+}
+
+fn probe_label(class: ProbeClass) -> &'static str {
+    match class {
+        ProbeClass::Internet => "internet",
+        ProbeClass::PortalIntercept => "portal",
+        ProbeClass::NoInternet => "no-internet",
+        ProbeClass::Unknown => "unknown",
+    }
+}
+
+fn setup_for_vault_error(error: &konneva_vault::VaultError) -> SetupReason {
+    match error {
+        konneva_vault::VaultError::Locked => SetupReason::KeyringLocked,
+        konneva_vault::VaultError::Unavailable => SetupReason::KeyringUnavailable,
+        _ => SetupReason::KeyringError,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use konneva_types::{CredRef, Credentials, KeyringStatus};
+    use konneva_vault::{KeyringDiagnostics, VaultError, VaultStatus};
+
+    #[test]
+    fn probe_labels_are_stable() {
+        assert_eq!(probe_label(ProbeClass::Internet), "internet");
+        assert_eq!(probe_label(ProbeClass::PortalIntercept), "portal");
+        assert_eq!(probe_label(ProbeClass::NoInternet), "no-internet");
+        assert_eq!(probe_label(ProbeClass::Unknown), "unknown");
+    }
+
+    #[test]
+    fn tray_mapping_is_defined() {
+        assert_eq!(
+            crate::status::tray_state(&AppState::Stopped),
+            konneva_state::TrayState::Stopped
+        );
+    }
+
+    struct FakeVault;
+
+    impl CredentialVault for FakeVault {
+        fn backend_name(&self) -> &'static str {
+            "fake"
+        }
+
+        fn status(&self) -> VaultStatus {
+            VaultStatus::Ok
+        }
+
+        fn self_test(&self) -> VaultStatus {
+            VaultStatus::Ok
+        }
+
+        fn load(&self, _credential_ref: &CredRef) -> Result<Option<Credentials>, VaultError> {
+            Ok(None)
+        }
+
+        fn save(
+            &self,
+            _credential_ref: &CredRef,
+            _credentials: &Credentials,
+        ) -> Result<(), VaultError> {
+            Ok(())
+        }
+
+        fn clear(&self, _credential_ref: &CredRef) -> Result<(), VaultError> {
+            Ok(())
+        }
+
+        fn diagnostics(&self) -> KeyringDiagnostics {
+            KeyringDiagnostics::new(self.backend_name(), KeyringStatus::Ok)
+        }
+    }
+
+    struct FailingMonitor;
+
+    #[async_trait::async_trait]
+    impl WifiMonitor for FailingMonitor {
+        async fn start(
+            &self,
+            _tx: tokio::sync::mpsc::UnboundedSender<WifiMonitorEvent>,
+        ) -> Result<MonitorHandle, konneva_net::NetError> {
+            Err(konneva_net::NetError::Unavailable)
+        }
+
+        async fn snapshot(
+            &self,
+        ) -> Result<Option<konneva_types::WifiSnapshot>, konneva_net::NetError> {
+            Ok(None)
+        }
+    }
+
+    #[tokio::test]
+    async fn shutdown_stops_the_supervisor_and_updates_status() {
+        let config = Arc::new(tokio::sync::RwLock::new(AppConfig::default()));
+        let status = Arc::new(std::sync::RwLock::new(StatusSnapshot::default()));
+        let (updates, _updates_rx) = mpsc::unbounded_channel();
+        let handle = spawn(
+            config,
+            Arc::new(ProviderRegistry::default()),
+            Arc::new(FakeVault),
+            Arc::new(FailingMonitor),
+            status.clone(),
+            updates,
+        );
+
+        handle.send(Event::UserStart);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        handle.send(Event::Shutdown);
+        handle.shutdown().await;
+
+        assert_eq!(status.read().expect("status").state, "Stopped");
+    }
+}

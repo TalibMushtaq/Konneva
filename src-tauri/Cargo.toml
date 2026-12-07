@@ -17,18 +17,33 @@ crate-type = ["rlib"]
 tauri-build.workspace = true
 
 [dependencies]
+async-trait.workspace = true
+konneva-net = { path = "crates/konneva-net" }
+konneva-provider-api = { path = "crates/konneva-provider-api" }
+konneva-provider-sophos = { path = "crates/konneva-provider-sophos" }
+konneva-redact = { path = "crates/konneva-redact" }
+konneva-state = { path = "crates/konneva-state" }
+konneva-types = { path = "crates/konneva-types" }
+konneva-vault = { path = "crates/konneva-vault" }
+serde.workspace = true
+serde_json.workspace = true
 tauri.workspace = true
+tauri-plugin-single-instance = "2.5.5"
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
 
 # Tauri's ksni backend enables tray click events on Wayland/Hyprland. It is
 # Linux-only, so it must not be enabled in the shared dependency table.
 [target.'cfg(target_os = "linux")'.dependencies]
 tauri = { workspace = true, features = ["linux-ksni"] }
 
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.56.0"
+
 [dev-dependencies]
-konneva-net = { path = "crates/konneva-net" }
-konneva-provider-api = { path = "crates/konneva-provider-api" }
-konneva-provider-sophos = { path = "crates/konneva-provider-sophos" }
-konneva-types = { path = "crates/konneva-types" }
 serde_json.workspace = true
 tokio.workspace = true
 url.workspace = true

@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Phase 4 app shell, tray, supervisor and IPC
+**What changed:** Added the Tauri shell modules: `supervisor` (one reducer task, monitor/probe/login effects, timers, cancellation, clean shutdown), `config` (atomic save, validation, corrupt backup), `registry`, `autostart` (Linux `.desktop` and Windows HKCU Run), `logging` (redacting formatter + size/count rotation), tray with seven state icons and the complete menu, single-instance plugin, lazy window, `--autostart`, and IPC commands for status, monitoring, login, credentials, profiles, providers, settings, logs, portal opening, keyring retry and quit. Replaced the placeholder dashboard with a minimal status/action panel that listens for `konneva://status`.
+**Why:** Phase 4 turns the tested core into a resident desktop app that can run headless-to-tray, keep the supervisor alive when the window is hidden, and expose only safe IPC.
+**Impact:** On Omarchy the app opens a `Konneva` window, registers `org.kde.StatusNotifierItem`, logs state transitions, starts hidden with `--autostart`, and a second instance exits in 71 ms. Workspace suite: 122 passed, 9 ignored by default. New dependencies: `tauri-plugin-single-instance`, `winreg` (Windows target) and `async-trait`.
+**Follow-ups:** Windows tray/autostart and GNOME-without-AppIndicator need hardware tests. The dashboard is still a Phase 5 status panel; the first-run wizard, full settings/help screens and accessibility pass remain.
+
 ## [2026-12-07] - Phase 3 Linux network layer, probes and VPN refusal
 **What changed:** Added `NetworkManagerDbusMonitor` (direct zbus backend, device signals + 15 s poll) behind the existing `WifiMonitor` trait, a credential-free `ProbeClient` with three configurable endpoints, redirect/body classification, portal-root observation and Wi-Fi source binding. Added `vpn_active` to `WifiSnapshot`, `NeedsSetup(VpnActive)`, `Event::PreflightFailed`, and conformance scenarios for VPN and preflight failure. Documented the network/probe/privacy model in `docs/network.md` and updated README/Help/testing evidence.
 **Why:** Phase 3 needs a direct NetworkManager path, safe internet-vs-portal classification, no credential leakage over the wrong interface, and a hard stop for VPN or unreachable-portal cases.

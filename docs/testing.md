@@ -44,6 +44,7 @@
 - Linux Wi-Fi monitor: `nmcli` terse parsing, escaped colons, SSID/IP/gateway/default-route extraction, VPN detection and source-address TCP preflight. A direct NetworkManager D-Bus backend has live snapshot, D-Bus-vs-nmcli agreement and start/stop tests. The live `nmcli` snapshot is an ignored desktop test and passed on Omarchy/NetworkManager.
 - Probes: 204, expected body, wrong body, portal redirect (not followed), portal-root observation, timeout, connection refused, TLS failure and a second-endpoint fallback, all against a mock HTTP server. A live default-probe test is ignored and passed on Omarchy.
 - VPN/preflight: active VPN is `NeedsSetup(VpnActive)` with no probe/login; a failed preflight is `NeedsSetup(NetworkUnavailable)` with a notification and no credential request.
+- App shell: config round-trip, corrupt backup and validation; compiled-in registry; autostart enable/read-back/disable; IPC DTOs never expose a password; supervisor clean shutdown; tray icon/menu paths compile; single-instance plugin.
 
 ## Phase 3 probe scenario coverage
 
@@ -105,10 +106,14 @@
 | Date | Environment | Test | Result |
 |---|---|---|---|
 | 2026-12-06 | Omarchy/Hyprland + GNOME Keyring Secret Service | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
-| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 102 passed, 9 ignored by default |
+| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 122 passed, 9 ignored by default |
 | 2026-12-07 | Private D-Bus session | `scripts/test-keyring-sessions.sh` | PASS (missing, locked, recreated/orphaned keyring) |
 | 2026-12-07 | NetworkManager D-Bus | `cargo test -p konneva-net dbus_ -- --ignored` | PASS (live snapshot, nmcli agreement, start/stop) |
 | 2026-12-07 | Probe client | `cargo test -p konneva-net live_default_probe -- --ignored` | PASS (`Internet`) |
+| 2026-12-07 | App shell / tray | Omarchy 4.5.0, `tauri dev` | `Konneva` window + `org.kde.StatusNotifierItem`; state transitions in the log; no startup panic |
+| 2026-12-07 | `--autostart` | Omarchy 4.5.0 | Window stays hidden; supervisor starts; no panic |
+| 2026-12-07 | Second instance | Omarchy 4.5.0 | Second process exits in 71 ms; focus callback runs |
+| 2026-12-07 | Autostart `.desktop` | Temp config home | Enable → read-back → disable PASS |
 | 2026-12-07 | Omarchy/Hyprland | `cargo test --test mock_portal` | PASS (guarded HTTP against the synthetic portal) |
 | 2026-12-07 | Omarchy/Hyprland + GNOME Keyring | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
 | 2026-12-07 | Private D-Bus session with a locked login collection | `cargo test -p konneva-vault os_keyring_missing_or_locked_is_typed -- --ignored` | PASS (`Locked`, no auto-unlock, no loop) |

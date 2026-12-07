@@ -211,6 +211,10 @@ impl StateMachine {
         self.attempt
     }
 
+    pub fn last_wifi(&self) -> Option<&WifiSnapshot> {
+        self.last_wifi.as_ref()
+    }
+
     /// Whether the reducer would allow an automatic login on the next portal
     /// probe. Permanent failures clear this until credentials change, the user
     /// acts, or the network/profile changes.
