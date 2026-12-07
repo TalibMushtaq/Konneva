@@ -1,6 +1,6 @@
 pkgbase = konneva
 	pkgdesc = Captive-portal auto-login for Sophos networks
-	pkgver = 0.2.1
+	pkgver = 0.2.2
 	pkgrel = 1
 	url = https://github.com/TalibMushtaq/Konneva
 	arch = x86_64
@@ -17,7 +17,7 @@ pkgbase = konneva
 	depends = gtk3
 	depends = librsvg
 	depends = hicolor-icon-theme
-	source = konneva-0.2.1.tar.gz::https://github.com/TalibMushtaq/Konneva/archive/refs/tags/v0.2.1.tar.gz
-	sha256sums = db04f924c742c33eb28c0d1f15ad7647ac8935aec3bb73660baa5fd0bff94a9e
+	source = konneva-0.2.2.tar.gz::https://github.com/TalibMushtaq/Konneva/archive/refs/tags/v0.2.2.tar.gz
+	sha256sums = d7ecd847b75b4945d3a8692b97a0dc0bae549213f356f4aaa0f8322ed63ac2cb
 
 pkgname = konneva

@@ -112,6 +112,20 @@ default route and VPN state, and lists nearby networks for setup. The setup
 wizard requires a verified connection to the chosen SSID. These paths compile
 on Windows but still need a real Windows 11 install/login run.
 
+## v0.2.2 Wi-Fi detection addendum
+
+The Windows SSID detection fix was released as `v0.2.2`.
+
+- Rust tests: **140 passed, 10 ignored**
+- Frontend: **15/15 passed**
+- Release workflow `47825785268`: PASS
+- Windows compile CI: PASS
+- Windows runtime/SSID test: **PENDING**
+
+The query now falls back to `netsh wlan show interfaces` for the SSID, handles
+UTF-16 PowerShell output, and logs the PowerShell failure. The setup banner uses
+the fresh scan result rather than only the status snapshot.
+
 ## Conclusion
 
 The pilot is suitable for a small tester group, not a general student release.
