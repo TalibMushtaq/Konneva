@@ -75,6 +75,25 @@ a final signed v1.0 release.
 | AUR package submitted | **PENDING** |
 | Second-person install from docs | **PENDING** |
 
+## v0.2.0 widget addendum
+
+The compact-widget build was released as `v0.2.0` on 2026-12-07.
+
+| Check | Result |
+|---|---|
+| Rust tests | **131 passed, 10 ignored** |
+| Frontend tests | **13/13 passed** |
+| CI (`47800935316`) | PASS |
+| Release workflow (`47805460053`) | PASS: `.deb`, `.rpm`, NSIS, checksums |
+| Release assets | Verified SHA-256; unsigned pre-release |
+| Capabilities | `core:event:default` + `core:window:allow-start-dragging` |
+| Windows install/SmartScreen | **PENDING** (hardware) |
+| Ubuntu/Fedora GUI/tray/login | **PENDING** (hardware) |
+
+`v0.2.0` adds the compact taskbar widget, dashboard re-theme and Hyprland
+floating/placement. It does not change the security posture; the Windows
+hardware pass remains the release gate.
+
 ## Conclusion
 
 The pilot is suitable for a small tester group, not a general student release.

@@ -48,6 +48,8 @@
 | 2026-12-07 | Ubuntu package | Ubuntu 24.04 Docker container | Install/remove `Konneva_0.1.0_amd64.deb` | PASS (binary, desktop entry, icons present; no GUI/login test) |
 | 2026-12-07 | Fedora package | Fedora Docker container | Install/remove `Konneva-0.1.0-1.x86_64.rpm` | PASS (binary, desktop entry, icons present; no GUI/login test) |
 | 2026-12-07 | Unsigned pilot published | GitHub Releases | Pre-release `v0.1.0` with artifacts and checksums | PASS (pre-release, 5 assets; Windows install/SmartScreen still pending) |
+| 2026-12-07 | Widget pilot artifacts | GitHub Actions `Release artifacts` run 47805460053 | Build `.deb`/`.rpm`/NSIS + `SHA256SUMS.txt` from tag `v0.2.0` | PASS (4 artifacts; checksums verified) |
+| 2026-12-07 | Unsigned pilot v0.2.0 | GitHub Releases | Pre-release `v0.2.0` widget build | PASS (pre-release, 5 assets; Windows install/SmartScreen still pending) |
 
 ## Test matrix
 

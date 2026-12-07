@@ -127,9 +127,11 @@
 | 2026-12-07 | Gateway change | College Wi-Fi (SSID redacted) | Same SSID, different DHCP gateway | PASS with `useGateway`; fixed-host mode correctly refused |
 | 2026-12-07 | Log secret scan | Live app log | Username/password/cookie/Authorization grep | PASS |
 | 2026-12-07 | Release artifacts | CI run `47773026282` | Tag `v0.1.0`; `.deb`, `.rpm`, NSIS, checksums | PASS (4 artifacts; checksums verified) |
+| 2026-12-07 | Widget pilot artifacts | CI run `47805460053` | Tag `v0.2.0`; `.deb`, `.rpm`, NSIS, checksums | PASS (4 artifacts; checksums verified) |
 | 2026-12-07 | Ubuntu package | Ubuntu 24.04 Docker | Install/remove `.deb` | PASS (binary/desktop/icons; no GUI/login) |
 | 2026-12-07 | Fedora package | Fedora Docker | Install/remove `.rpm` | PASS (binary/desktop/icons; no GUI/login) |
 | 2026-12-07 | Unsigned pilot | GitHub pre-release | `v0.1.0` assets + `SHA256SUMS.txt` | PUBLISHED (Windows SmartScreen/install still pending) |
+| 2026-12-07 | Unsigned pilot v0.2.0 | GitHub pre-release | `v0.2.0` widget assets + `SHA256SUMS.txt` | PUBLISHED (Windows SmartScreen/install still pending) |
 
 This is component evidence, not a full app support claim. See [`device-test-log.md`](device-test-log.md).
 

@@ -1,15 +1,16 @@
 # Install Konneva
 
-> **Status: pre-release.** The packaging config and release workflow exist, but
-> no public signed release has been published yet. Use these instructions for a
-> local test build. A release not marked “signed” is an unsigned pilot.
+> **Status: pre-release.** The current Windows/Linux artifact is the unsigned
+> `0.2.0` pilot: <https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.0>.
+> There is no signed public release yet. A release not marked “signed” is an
+> unsigned pilot; use these instructions for a local test build too.
 
 ## Windows 11
 
 1. Download the NSIS `.exe` from the release and the matching `SHA256SUMS.txt`.
 2. Verify the hash in PowerShell:
    ```powershell
-   Get-FileHash .\Konneva_0.1.0_x64-setup.exe -Algorithm SHA256
+   Get-FileHash .\Konneva_0.2.0_x64-setup.exe -Algorithm SHA256
    ```
    Compare it with the release checksum.
 3. Run the installer. It is per-user and does **not** require administrator
@@ -80,7 +81,7 @@ decisions.
 ## Ubuntu LTS
 
 ```bash
-sudo apt install ./konneva_0.1.0_amd64.deb
+sudo apt install ./Konneva_0.2.0_amd64.deb
 ```
 
 The package is per-machine because `.deb` installation uses system paths.
@@ -89,7 +90,7 @@ Start it from the application menu or run `konneva`.
 ## Fedora
 
 ```bash
-sudo dnf install ./konneva-0.1.0-1.x86_64.rpm
+sudo dnf install ./Konneva-0.2.0-1.x86_64.rpm
 ```
 
 Start it from the application menu or run `konneva`.
