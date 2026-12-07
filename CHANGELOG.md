@@ -5,7 +5,7 @@ All notable changes to Konneva are documented here. The format is based on [Keep
 ## [2026-12-07] - Direct Omarchy package
 **What changed:** Built `konneva-0.2.3-1-x86_64.pkg.tar.zst` with `makepkg` and attached it to the `v0.2.3` GitHub release, updating `SHA256SUMS.txt` and the release notes. Fixed the PKGBUILD for modern Arch: `libayatana-appindicator` instead of the unavailable `libappindicator-gtk3`, and disabled LTO/debug packaging to avoid the `aws-lc-sys` link failure and debug package. Added a direct Omarchy/Arch card with install/uninstall commands to the website and updated the README/support matrix/device log.
 **Why:** The owner wants Omarchy users to install directly from the release/website without waiting for AUR registration.
-**Impact:** Omarchy/Arch users can run `sudo pacman -U ./konneva-0.2.3-1-x86_64.pkg.tar.zst`. The package is unsigned; checksums are published. Other Linux desktop support and AUR submission remain paused.
+**Impact:** Omarchy/Arch users can run `sudo pacman -U ./konneva-0.2.3-1-x86_64.pkg.tar.zst`. The package was installed and launched on the owner’s Omarchy machine. It is unsigned; checksums are published. Other Linux desktop support and AUR submission remain paused.
 **Follow-ups:** Record a real `pacman -U` install/launch/uninstall test on Omarchy; keep the website’s Vercel Output Directory at the default `.next`.
 
 ## [2026-12-07] - Static download website

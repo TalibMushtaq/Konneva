@@ -34,7 +34,7 @@ This is deliberately stricter than “it builds”:
 
 | Platform / desktop | Status |
 |---|---|
-| Omarchy 4.5 / Hyprland | Live login/recovery/reconnect/tray/keyring/autostart/UI verified on a dev build; compact widget at 125% scale; direct `.pkg.tar.zst` published |
+| Omarchy 4.5 / Hyprland | Live login/recovery/reconnect/tray/keyring/autostart/UI verified on a dev build; compact widget at 125% scale; direct `.pkg.tar.zst` published and installed |
 | Ubuntu LTS / GNOME | `.deb` install/remove verified in an Ubuntu 24.04 container; GUI/tray/login pending |
 | Fedora / GNOME | `.rpm` install/remove verified in a Fedora container; GUI/tray/login pending |
 | Arch + GNOME/KDE | Package/desktop/tray tests pending |

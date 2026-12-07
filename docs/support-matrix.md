@@ -4,7 +4,7 @@
 
 | Platform / desktop | Install format | Status | Evidence |
 |---|---|---|---|
-| Omarchy 4.5 / Hyprland | Direct `.pkg.tar.zst` / source PKGBUILD | **Tested (dev build); package published** | Tray, Wi-Fi monitor, keyring, autostart, live login/recovery, UI; package install test pending |
+| Omarchy 4.5 / Hyprland | Direct `.pkg.tar.zst` / source PKGBUILD | **Tested; package installed** | Tray, Wi-Fi monitor, keyring, autostart, live login/recovery, UI; direct package install/launch verified |
 | Arch + GNOME (AppIndicator extension) | AUR | Paused | AUR submission paused until an AUR account is available |
 | Arch + GNOME (no extension) | AUR | Paused | AUR submission paused |
 | Arch + KDE Plasma | AUR | Paused | AUR submission paused |
