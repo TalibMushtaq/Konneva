@@ -1,109 +1,215 @@
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { api, events } from "./api";
+import type { Profile, ProviderInfo, Settings as AppSettings, Status } from "./types";
+import { StateChip } from "./components/ui";
+import { Dashboard } from "./screens/Dashboard";
+import { Credentials } from "./screens/Credentials";
+import { Networks } from "./screens/Networks";
+import { Settings } from "./screens/Settings";
+import { Activity } from "./screens/Activity";
+import { Help } from "./screens/Help";
+import { Wizard } from "./screens/Wizard";
 
-type Status = {
-  state: string;
-  profileName?: string;
-  ssid?: string;
-  ipv4?: string;
-  gateway?: string;
-  probe?: string;
-  trayAvailable: boolean;
-  trayState: string;
-  setupReason?: string;
-  message?: string;
-  keyring: {
-    backend: string;
-    status: string;
-    detail?: string;
-  };
-};
+type Screen = "dashboard" | "credentials" | "networks" | "settings" | "activity" | "help";
+
+const NAV: { id: Screen; label: string }[] = [
+  { id: "dashboard", label: "Dashboard" },
+  { id: "credentials", label: "Credentials" },
+  { id: "networks", label: "Networks" },
+  { id: "settings", label: "Settings" },
+  { id: "activity", label: "Activity" },
+  { id: "help", label: "Help" },
+];
 
 function App() {
   const [status, setStatus] = useState<Status | null>(null);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [screen, setScreen] = useState<Screen>("dashboard");
+  const [wizard, setWizard] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    let dispose: (() => void) | undefined;
-
-    invoke<Status>("get_status")
-      .then(setStatus)
-      .catch((reason: unknown) => setError(String(reason)));
-
-    listen<Status>("konneva://status", (event) => setStatus(event.payload))
-      .then((unlisten) => {
-        dispose = unlisten;
-      })
-      .catch((reason: unknown) => setError(String(reason)));
-
-    return () => dispose?.();
-  }, []);
-
-  const call = (command: string) => {
-    invoke(command).catch((reason: unknown) => setError(String(reason)));
+  const refresh = async () => {
+    try {
+      const [nextStatus, nextProfiles, nextProviders, nextSettings] = await Promise.all([
+        api.getStatus(),
+        api.listProfiles(),
+        api.listProviders(),
+        api.getSettings(),
+      ]);
+      setStatus(nextStatus);
+      setProfiles(nextProfiles);
+      setProviders(nextProviders);
+      setSettings(nextSettings);
+      setError(null);
+      if (nextProfiles.length === 0) setWizard(true);
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setLoading(false);
+    }
   };
 
+  useEffect(() => {
+    refresh();
+    const disposers: Array<() => void> = [];
+    events
+      .onStatus((next) => setStatus(next))
+      .then((unlisten) => disposers.push(unlisten))
+      .catch((reason: unknown) => setError(String(reason)));
+    events
+      .onNotification((message) => setToast(message))
+      .then((unlisten) => disposers.push(unlisten))
+      .catch(() => {});
+    events
+      .onNavigate((target) => {
+        if (NAV.some((item) => item.id === target)) setScreen(target as Screen);
+      })
+      .then((unlisten) => disposers.push(unlisten))
+      .catch(() => {});
+    return () => disposers.forEach((dispose) => dispose());
+  }, []);
+
+  const act = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const profileId = status?.profileId ?? profiles[0]?.id;
+  const title = providers.find((provider) => provider.id === profiles[0]?.provider)?.displayName;
+
   return (
-    <main className="shell">
-      <header className="masthead">
-        <div>
-          <p className="eyebrow">Konneva</p>
-          <h1>{status?.state ?? "Starting"}</h1>
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            K
+          </span>
+          <div>
+            <strong>Konneva</strong>
+            <span className="muted small">Sophos v1</span>
+          </div>
         </div>
-        <span className="pill">{status?.trayState ?? "loading"}</span>
-      </header>
 
-      {error ? <p className="banner error">UI bridge: {error}</p> : null}
-      {status && !status.trayAvailable ? (
-        <p className="banner">
-          No system tray watcher was detected. Keep this window open, or install a
-          StatusNotifier host (GNOME AppIndicator, KDE, or Quickshell).
-        </p>
-      ) : null}
-      {status?.message ? <p className="banner">{status.message}</p> : null}
+        <nav aria-label="Main">
+          {NAV.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={screen === item.id ? "nav active" : "nav"}
+              onClick={() => setScreen(item.id)}
+              aria-current={screen === item.id ? "page" : undefined}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
 
-      <section className="panel" aria-labelledby="status-heading">
-        <h2 id="status-heading">Network</h2>
-        <dl className="facts">
-          <dt>Profile</dt>
-          <dd>{status?.profileName ?? "none"}</dd>
-          <dt>SSID</dt>
-          <dd>{status?.ssid ?? "not connected"}</dd>
-          <dt>IPv4</dt>
-          <dd>{status?.ipv4 ?? "—"}</dd>
-          <dt>Gateway</dt>
-          <dd>{status?.gateway ?? "—"}</dd>
-          <dt>Probe</dt>
-          <dd>{status?.probe ?? "not run"}</dd>
-          <dt>Keyring</dt>
-          <dd>
-            {status ? `${status.keyring.backend} · ${status.keyring.status}` : "checking"}
-          </dd>
-          <dt>Tray</dt>
-          <dd>{status?.trayAvailable ? "available" : "unavailable"}</dd>
-          <dt>Setup</dt>
-          <dd>{status?.setupReason ?? "—"}</dd>
-        </dl>
-      </section>
+        <div className="sidebar-foot">
+          {status ? <StateChip state={status.state} /> : null}
+          <span className="muted small">
+            {status?.trayAvailable ? "Tray active" : "No tray watcher"}
+          </span>
+          <button type="button" className="link-button" onClick={() => act(() => api.quit())}>
+            Quit
+          </button>
+        </div>
+      </aside>
 
-      <section className="panel actions" aria-label="Actions">
-        <button type="button" onClick={() => call("start_monitoring")}>
-          Start
-        </button>
-        <button type="button" onClick={() => call("stop_monitoring")}>
-          Stop
-        </button>
-        <button type="button" onClick={() => call("login_now")}>
-          Log in now
-        </button>
-      </section>
+      <main className="main">
+        <header className="topbar">
+          <div>
+            <p className="eyebrow">Konneva</p>
+            <strong>{status?.profileName ?? title ?? "Not configured"}</strong>
+          </div>
+          <div className="topbar-meta">
+            <span className="muted small">{status?.ssid ?? "no SSID"}</span>
+            {status ? <StateChip state={status.state} /> : null}
+          </div>
+        </header>
 
-      <footer>
-        <span>v1 provider: Sophos</span>
-        <span>No telemetry · MIT</span>
-      </footer>
-    </main>
+        {error ? (
+          <div className="toast error" role="alert">
+            {error}
+            <button type="button" className="link-button" onClick={() => setError(null)}>
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+        {toast ? (
+          <div className="toast" role="status">
+            {toast}
+            <button type="button" className="link-button" onClick={() => setToast(null)}>
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
+        {loading ? <p className="muted">Loading…</p> : null}
+
+        {!loading && wizard ? (
+          <Wizard
+            providers={providers}
+            status={status}
+            onDone={async () => {
+              setWizard(false);
+              await refresh();
+            }}
+            onCancel={() => setWizard(false)}
+          />
+        ) : null}
+
+        {!loading && !wizard && screen === "dashboard" ? (
+          <Dashboard
+            status={status}
+            profiles={profiles}
+            busy={busy}
+            onStart={() => act(() => api.startMonitoring())}
+            onStop={() => act(() => api.stopMonitoring())}
+            onLogin={() => act(() => api.loginNow())}
+            onOpenPortal={() => profileId && act(() => api.openPortal(profileId))}
+            onSetup={() => setWizard(true)}
+            onCredentials={() => setScreen("credentials")}
+          />
+        ) : null}
+
+        {!loading && !wizard && screen === "credentials" ? (
+          <Credentials profiles={profiles} status={status} onChanged={refresh} />
+        ) : null}
+
+        {!loading && !wizard && screen === "networks" ? (
+          <Networks profiles={profiles} providers={providers} status={status} onSaved={refresh} />
+        ) : null}
+
+        {!loading && !wizard && screen === "settings" ? (
+          <Settings
+            settings={settings}
+            keyring={status?.keyring ?? null}
+            onSaved={refresh}
+            onKeyring={(keyring) =>
+              setStatus((current) => (current ? { ...current, keyring } : current))
+            }
+          />
+        ) : null}
+
+        {!loading && !wizard && screen === "activity" ? <Activity /> : null}
+
+        {!loading && !wizard && screen === "help" ? (
+          <Help status={status} providers={providers} />
+        ) : null}
+      </main>
+    </div>
   );
 }
 

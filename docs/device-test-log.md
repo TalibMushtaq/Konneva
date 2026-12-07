@@ -32,6 +32,7 @@
 | 2026-12-07 | App shell tray | Omarchy/Hyprland + Quickshell | `tauri dev`: window, tray item, state log | PASS (no panic; StatusNotifierItem registered) |
 | 2026-12-07 | Autostart | Omarchy/Hyprland | `cargo run -- --autostart` | PASS (hidden window, supervisor running) |
 | 2026-12-07 | Single instance | Omarchy/Hyprland | Launch a second `konneva --autostart` | PASS (second process exited in 71 ms) |
+| 2026-12-07 | UI shell | Omarchy/Hyprland + Tauri | Wizard/dashboard smoke test, dark theme | PASS (screenshot; `npm test` 9/9) |
 | 2026-12-06 | Linux Wi-Fi monitor | Omarchy/Hyprland + NetworkManager | Live `nmcli` snapshot (interface/SSID/IP/gateway/default route) + parser/preflight tests | PASS |
 | 2026-12-06 | Tauri shell scaffold | Omarchy 4.5.0 / Hyprland 0.56.2 / Wayland | `tauri dev`: strict CSP, hidden-by-default config, debug window shown, Vite dashboard embedded | PASS (mapped, visible window titled `Konneva`, class `konneva`, `xwayland: false`; no startup error) |
 | 2026-12-07 | Windows build toolchain | GitHub Actions `windows-latest` | `cargo check --workspace` after building the dashboard | PASS (compile only; no window, WLAN, keyring or installer test on physical Windows yet) |

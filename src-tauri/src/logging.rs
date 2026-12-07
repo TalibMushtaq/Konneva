@@ -119,6 +119,13 @@ pub fn tail(path: &Path, max_lines: usize) -> Vec<String> {
     lines.into_iter().rev().map(redact_log_line).collect()
 }
 
+pub fn clear(path: &Path) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(path, b"")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

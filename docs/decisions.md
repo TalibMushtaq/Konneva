@@ -42,7 +42,7 @@ remaining hardware gate is the Windows WLAN/IP Helper implementation.
 
 | Decision | Recommendation | Status |
 |---|---|---|
-| UI stack | Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite | Implemented shell; UI screens Phase 5 |
+| UI stack | Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite | Implemented; screen-reader/125% checks pending |
 | Linux tray backend | `linux-ksni` (SNI; click events where supported) | Implemented and verified on Omarchy/Quickshell |
 | Linux Wi-Fi backend | `nmcli` event stream + 15s poll, plus direct NetworkManager D-Bus behind the same trait | Implemented |
 | Credential store | `keyring-core` + explicit Windows/Secret Service stores | Implemented; Windows round-trip pending hardware |

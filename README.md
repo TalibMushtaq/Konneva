@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 4 — the app shell runs headless-to-tray on Omarchy with a supervisor, config, tray, autostart, single instance, file logging and IPC commands. The dashboard is still a minimal status panel (Phase 5).** The fresh logout→login path and the portal’s generic invalid-credential response are verified live. The provider is unit-tested against sanitized and synthetic fixtures, including the 15 portal scenarios; maximum-login-limit and session-expiry still need controlled live confirmation, and the college plan has no data/usage-limit response. The repository contains the Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client, Linux Wi-Fi monitors and probe client (`konneva-net`), the credential vault (`konneva-vault`), a test-only `konneva-testkit`, and the Tauri shell with tray, supervisor, autostart and IPC (`src-tauri/src`). Windows WLAN, real Wi-Fi transitions, Ethernet multi-homing and the full UI remain.
+**Status: Phase 5 — the compact system-utility UI is implemented: dashboard, 9-step setup wizard, credentials, networks, settings, activity log and help, backed by the Phase 4 shell. Frontend tests/build are green; a manual screen-reader and 125% scaling pass remain.** The fresh logout→login path and the portal’s generic invalid-credential response are verified live. The provider is unit-tested against sanitized and synthetic fixtures, including the 15 portal scenarios; maximum-login-limit and session-expiry still need controlled live confirmation, and the college plan has no data/usage-limit response. The repository contains the Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client, Linux Wi-Fi monitors and probe client (`konneva-net`), the credential vault (`konneva-vault`), a test-only `konneva-testkit`, and the Tauri shell with tray, supervisor, autostart and IPC (`src-tauri/src`). Windows WLAN, real Wi-Fi transitions, Ethernet multi-homing and a full live login through the shell remain.
 
 ## What v1 will do
 
@@ -96,6 +96,7 @@ cargo audit
 
 # Dashboard
 npm --prefix ui ci
+npm --prefix ui test
 npm --prefix ui run build
 
 # Desktop shell (Vite on :1420 + Tauri window)

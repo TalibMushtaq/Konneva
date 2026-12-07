@@ -236,6 +236,11 @@ pub fn get_log(runtime: State<'_, Runtime>) -> Vec<String> {
 }
 
 #[tauri::command]
+pub fn clear_log(runtime: State<'_, Runtime>) -> CommandResult<()> {
+    logging::clear(&runtime.log_path).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub fn retry_keyring(runtime: State<'_, Runtime>) -> KeyringStatusDto {
     let diagnostics = runtime.vault.retry();
     update_keyring(&runtime, diagnostics.clone());

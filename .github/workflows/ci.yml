@@ -31,6 +31,9 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
+      - name: Frontend tests
+        run: npm test
+
   rust:
     runs-on: ubuntu-latest
     defaults:

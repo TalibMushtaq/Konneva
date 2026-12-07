@@ -13,7 +13,8 @@
 | Secret scan | `scripts/check-no-secrets.sh` | Raw captures, tokens, private keys, common credential formats |
 | Synthetic portal smoke test | CI | Mock portal routes and responses |
 | HAR report smoke test | CI | Redacted report generation does not leak values |
-| Frontend | TBD | Screens, forms, password write-only, status rendering |
+| Frontend | `npm --prefix ui test` | Shell/navigation, dashboard state/guidance, wizard, credentials masking/write-only, network schema fields, settings validation |
+| Frontend build | `npm --prefix ui run build` | TypeScript + Vite production bundle |
 | Desktop E2E | TBD (`tauri-driver` where practical) | Window lifecycle, tray menu, exit cleanup |
 | Real hardware | Manual | Wi-Fi, keyring, tray, autostart, install, sleep/resume |
 
@@ -114,6 +115,7 @@
 | 2026-12-07 | `--autostart` | Omarchy 4.5.0 | Window stays hidden; supervisor starts; no panic |
 | 2026-12-07 | Second instance | Omarchy 4.5.0 | Second process exits in 71 ms; focus callback runs |
 | 2026-12-07 | Autostart `.desktop` | Temp config home | Enable → read-back → disable PASS |
+| 2026-12-07 | UI shell | Omarchy 4.5.0 + Tauri | Wizard/dashboard screenshot smoke test; `npm test` 9/9; production build PASS |
 | 2026-12-07 | Omarchy/Hyprland | `cargo test --test mock_portal` | PASS (guarded HTTP against the synthetic portal) |
 | 2026-12-07 | Omarchy/Hyprland + GNOME Keyring | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
 | 2026-12-07 | Private D-Bus session with a locked login collection | `cargo test -p konneva-vault os_keyring_missing_or_locked_is_typed -- --ignored` | PASS (`Locked`, no auto-unlock, no loop) |

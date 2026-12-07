@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Phase 5 system-utility UI
+**What changed:** Replaced the status placeholder with a compact UI: sidebar navigation, dashboard (state, profile, SSID/IP/gateway, probe, last/next check, keyring/error banners, actions), 9-step first-run wizard, credentials screen (write-only password, show/hide, read-back save, test warning, clear, session-only indicator), networks screen (list/add/edit/delete/enable, provider dropdown, schema-rendered fields), settings (recheck, probe endpoints, autostart, start minimized, notifications, log level, redact SSID, keyring retry), activity log (filter/copy/clear), and Help (tray, keyring, autostart, SmartScreen, HTTP risk, providers). Added design tokens, dark/light theme, keyboard focus styles and reduced-motion handling.
+**Why:** Phase 5 makes the shell usable by a student without a terminal while keeping the password write-only and the security warnings explicit.
+**Impact:** `npm test` is 9/9 and `npm run build` passes; CI now runs the frontend tests. The app was smoke-tested on Omarchy in the wizard and dark theme. Backend `clear_log` was added for the Activity screen.
+**Follow-ups:** Manual screen-reader and 125% scaling checks remain. A full live login through the UI still needs a saved profile/credentials; v1 has no explicit keyring-mode switch (session-only is the automatic fallback).
+
 ## [2026-12-07] - Phase 4 app shell, tray, supervisor and IPC
 **What changed:** Added the Tauri shell modules: `supervisor` (one reducer task, monitor/probe/login effects, timers, cancellation, clean shutdown), `config` (atomic save, validation, corrupt backup), `registry`, `autostart` (Linux `.desktop` and Windows HKCU Run), `logging` (redacting formatter + size/count rotation), tray with seven state icons and the complete menu, single-instance plugin, lazy window, `--autostart`, and IPC commands for status, monitoring, login, credentials, profiles, providers, settings, logs, portal opening, keyring retry and quit. Replaced the placeholder dashboard with a minimal status/action panel that listens for `konneva://status`.
 **Why:** Phase 4 turns the tested core into a resident desktop app that can run headless-to-tray, keep the supervisor alive when the window is hidden, and expose only safe IPC.

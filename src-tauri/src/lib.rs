@@ -68,6 +68,7 @@ pub fn run() {
             commands::set_autostart,
             commands::get_hyprland_snippet,
             commands::get_log,
+            commands::clear_log,
             commands::retry_keyring,
             commands::open_portal,
             commands::quit,
