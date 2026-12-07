@@ -11,7 +11,10 @@ import kotlin.concurrent.thread
  * The request runs on a daemon thread and all failures are ignored.
  */
 object PresenceReporter {
-    private const val DEFAULT_URL = "https://konneva.vercel.app/api/presence"
+    private val URLS = arrayOf(
+        "https://konneva.vercel.app/api/presence",
+        "https://konneva.dartalib.tech/api/presence",
+    )
 
     fun report(installId: String, version: String, active: Boolean) {
         if (installId.isBlank()) return
@@ -24,15 +27,18 @@ object PresenceReporter {
                     .put("active", active)
                     .toString()
 
-                val connection = URL(DEFAULT_URL).openConnection() as HttpURLConnection
-                connection.requestMethod = "POST"
-                connection.connectTimeout = 5_000
-                connection.readTimeout = 5_000
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                connection.responseCode
-                connection.disconnect()
+                for (url in URLS) {
+                    val connection = URL(url).openConnection() as HttpURLConnection
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 5_000
+                    connection.readTimeout = 5_000
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    val code = connection.responseCode
+                    connection.disconnect()
+                    if (code in 200..299) return@thread
+                }
             }
         }
     }

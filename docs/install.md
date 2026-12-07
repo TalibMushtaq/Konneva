@@ -136,7 +136,7 @@ Start it from the application menu or run `konneva`.
 ## Anonymous usage count
 
 Konneva sends a random install ID, platform and version to
-`https://konneva.vercel.app/api/presence` while connected. It never sends the
+`https://konneva.vercel.app/api/presence` (falling back to the custom domain) while connected. It never sends the
 username, password, SSID or portal data. Disable **Share anonymous usage count**
 in Settings to stop future heartbeats.
 

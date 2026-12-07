@@ -79,7 +79,7 @@ Enable **Start with system** in Konneva Settings. Uninstall with
 
 The only non-portal network requests are the notify-only update check and the
 optional presence heartbeat. Presence sends a random install ID, platform and
-version to `https://konneva.vercel.app/api/presence`; the server hashes the ID
+version to `https://konneva.vercel.app/api/presence` (falling back to the custom domain); the server hashes the ID
 and does not store IP addresses. Turn off **Share anonymous usage count** in
 Settings to stop it. Login credentials are stored in the OS keyring (desktop) or
 AndroidKeyStore (Android).

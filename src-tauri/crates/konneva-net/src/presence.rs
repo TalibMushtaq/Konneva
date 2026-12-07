@@ -6,7 +6,10 @@
 
 use std::time::Duration;
 
-pub const DEFAULT_PRESENCE_URL: &str = "https://konneva.vercel.app/api/presence";
+pub const PRESENCE_URLS: [&str; 2] = [
+    "https://konneva.vercel.app/api/presence",
+    "https://konneva.dartalib.tech/api/presence",
+];
 
 /// Sends one presence update. Returns `false` on any network/HTTP failure so
 /// callers can ignore it without logging a user-visible error.
@@ -15,8 +18,10 @@ pub async fn send_presence(install_id: &str, platform: &str, version: &str, acti
         return false;
     }
 
-    let url =
-        std::env::var("KONNEVA_STATS_URL").unwrap_or_else(|_| DEFAULT_PRESENCE_URL.to_string());
+    let urls: Vec<String> = match std::env::var("KONNEVA_STATS_URL") {
+        Ok(url) => vec![url],
+        Err(_) => PRESENCE_URLS.iter().map(|url| (*url).to_string()).collect(),
+    };
     let body = serde_json::json!({
         "installId": install_id,
         "platform": platform,
@@ -33,14 +38,17 @@ pub async fn send_presence(install_id: &str, platform: &str, version: &str, acti
         Err(_) => return false,
     };
 
-    match client
-        .post(url)
-        .header("content-type", "application/json")
-        .body(body)
-        .send()
-        .await
-    {
-        Ok(response) => response.status().is_success(),
-        Err(_) => false,
+    for url in urls {
+        match client
+            .post(url)
+            .header("content-type", "application/json")
+            .body(body.clone())
+            .send()
+            .await
+        {
+            Ok(response) if response.status().is_success() => return true,
+            _ => continue,
+        }
     }
+    false
 }

@@ -83,7 +83,7 @@ that happens, exempt Konneva from battery optimization in system settings.
   SharedPreferences.
 - The app never logs the password or cookies.
 - The optional presence heartbeat sends a random install ID, platform and version to
-  `https://konneva.vercel.app/api/presence`; it never includes the SSID, portal or
+  `https://konneva.vercel.app/api/presence` (falling back to the custom domain); it never includes the SSID, portal or
   credentials and can be disabled in Settings.
 - SSID matching accepts band variants such as “Alvas WiFi 5G (T)” and updates the
   saved name automatically on the next check.
