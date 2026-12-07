@@ -7,7 +7,7 @@ service with an ongoing notification.
 - Min SDK: Android 8 (26)
 - Target/compile SDK: 36
 - Package: `dev.konneva.android`
-- Version: `1.0.0`
+- Version: `1.0.1`
 - Author: Talib Mushtaq
 
 ## Build
@@ -43,7 +43,7 @@ update signed with a different key over an existing install.
 With a connected phone:
 
 ```bash
-adb install -r app/build/outputs/apk/release/Konneva-1.0.0-android.apk
+adb install -r app/build/outputs/apk/release/Konneva-1.0.1-android.apk
 ```
 
 Or transfer the APK, allow installs from the browser/file manager, and open it.

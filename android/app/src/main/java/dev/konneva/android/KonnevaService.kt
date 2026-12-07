@@ -48,6 +48,8 @@ class KonnevaService : Service() {
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var lastPresenceMs = 0L
     private var presenceActive = false
+    private var retryRequested = false
+    private var unexpectedRetries = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -119,6 +121,8 @@ class KonnevaService : Service() {
     private suspend fun checkOnce() {
         val manual = manualRequest
         manualRequest = false
+        val retry = retryRequested
+        retryRequested = false
         val now = System.currentTimeMillis()
         var settings = settingsStore.load()
         val network = networkReader.read()
@@ -129,6 +133,7 @@ class KonnevaService : Service() {
         val networkSsid = (network as? NetworkState.Wifi)?.snapshot?.ssid
         if (
             !manual &&
+            !retry &&
             now - lastCheckMs < CHECK_MIN_INTERVAL_MS &&
             networkSsid == lastSsid
         ) {
@@ -154,6 +159,7 @@ class KonnevaService : Service() {
                     // A new network gets a fresh chance; a rejected password does not
                     // re-enable automatic login for the same SSID.
                     autoPaused = false
+                    unexpectedRetries = 0
                     lastSsid = ssid
                 }
 
@@ -190,7 +196,7 @@ class KonnevaService : Service() {
                         publish("Connected", "Internet is working on ${ssid ?: "Wi-Fi"}.", Tone.OK)
                         reportPresence(true)
                     }
-                    ProbeResult.Portal -> attemptLogin(settings, snapshot, host, manual)
+                    ProbeResult.Portal -> attemptLogin(settings, snapshot, host, manual, retry)
                     ProbeResult.NoInternet -> {
                         publish("No internet", "The Wi-Fi has no internet and no portal response.", Tone.ERROR)
                     }
@@ -221,12 +227,13 @@ class KonnevaService : Service() {
         snapshot: WifiSnapshot,
         host: String,
         manual: Boolean,
+        retry: Boolean,
     ) {
         if (!manual && autoPaused) {
             publish("Login paused", "Open Konneva to retry or update the saved password.", Tone.WARN)
             return
         }
-        if (!manual && !allowAutomaticLogin()) {
+        if (!manual && !allowAutomaticLogin(retry)) {
             publish(
                 "Login paused",
                 "Automatic login is cooling down to protect the portal. Tap Log in now to retry.",
@@ -242,6 +249,10 @@ class KonnevaService : Service() {
             return
         }
 
+        if (!manual && !retry) {
+            // Association can complete before the portal has a usable session.
+            delay(AUTO_LOGIN_SETTLE_MS)
+        }
         publish("Signing in", "Sending one login attempt to the portal.", Tone.BUSY)
         loginMutex.withLock {
             when (
@@ -255,6 +266,7 @@ class KonnevaService : Service() {
             ) {
                 LoginResult.Success, LoginResult.AlreadyAuthenticated -> {
                     autoPaused = false
+                    unexpectedRetries = 0
                     publish("Connected", "Portal login succeeded.", Tone.OK)
                     reportPresence(true)
                 }
@@ -279,19 +291,45 @@ class KonnevaService : Service() {
                     publish("Account blocked", result.detail, Tone.ERROR)
                 }
                 is LoginResult.Transient -> {
-                    publish("Will retry", "Temporary login failure: ${result.detail}", Tone.WARN)
+                    publish(
+                        "Will retry",
+                        "Temporary login failure; retrying in a few seconds.",
+                        Tone.WARN,
+                    )
+                    scheduleRetry()
                 }
                 is LoginResult.Unexpected -> {
-                    autoPaused = true
-                    publish("Login paused", result.detail, Tone.ERROR)
+                    if (unexpectedRetries < 2) {
+                        unexpectedRetries++
+                        publish(
+                            "Will retry",
+                            "The portal was not ready; retrying in a few seconds.",
+                            Tone.WARN,
+                        )
+                        scheduleRetry()
+                    } else {
+                        autoPaused = true
+                        unexpectedRetries = 0
+                        publish("Login paused", result.detail, Tone.ERROR)
+                    }
                 }
             }
         }
     }
 
-    private fun allowAutomaticLogin(): Boolean {
+    private fun scheduleRetry() {
+        scope.launch {
+            delay(LOGIN_RETRY_DELAY_MS)
+            retryRequested = true
+            checkNow.trySend(Unit)
+        }
+    }
+
+    private fun allowAutomaticLogin(retry: Boolean): Boolean {
         val now = System.currentTimeMillis()
-        if (now - lastAutoLoginMs < AUTO_LOGIN_COOLDOWN_MS) return false
+        // A retry after a transient failure skips the cooldown but still counts
+        // toward the three-per-hour cap.
+        if (!retry && now - lastAutoLoginMs < AUTO_LOGIN_COOLDOWN_MS) return false
         while (autoLogins.isNotEmpty() && now - autoLogins.first() > AUTO_LOGIN_WINDOW_MS) {
             autoLogins.removeFirst()
         }
@@ -316,7 +354,8 @@ class KonnevaService : Service() {
         val text = title.lowercase()
         return when {
             "connected" in text -> Phase.CONNECTED
-            "signing" in text || "checking" in text || "starting" in text -> Phase.BUSY
+            "signing" in text || "checking" in text || "starting" in text ||
+                "retry" in text -> Phase.BUSY
             "paused" in text -> Phase.LOCK
             "rejected" in text || "limit" in text || "blocked" in text ||
                 "attention" in text || "no internet" in text -> Phase.ERROR
@@ -359,6 +398,8 @@ class KonnevaService : Service() {
         private const val AUTO_LOGIN_WINDOW_MS = 3_600_000L
         private const val AUTO_LOGIN_MAX = 3
         private const val PRESENCE_INTERVAL_MS = 300_000L
+        private const val AUTO_LOGIN_SETTLE_MS = 4_000L
+        private const val LOGIN_RETRY_DELAY_MS = 5_000L
 
         fun start(context: Context, action: String? = null) {
             val intent = Intent(context, KonnevaService::class.java)

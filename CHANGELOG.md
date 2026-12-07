@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-08] - Konneva v1.0.1 login retries
+**What changed:** Added a 4-second settle delay after Wi-Fi association and rapid retries for transient and unreadable portal responses (5/10/20 seconds, then normal backoff). The desktop reducer now marks retry attempts, the supervisor bypasses only the 60-second cooldown for those retries while keeping the three-per-hour cap, and the widget/dashboard no longer label a retry as “Login rejected”. Android mirrors the settle delay, 5-second retries, two unreadable-response retries, and the retry status. The presence heartbeat now tries `konneva.vercel.app` and falls back to `konneva.dartalib.tech`.
+**Why:** The owner reported that a freshly connected portal immediately prompted for login instead of recovering on its own; a few seconds of readiness and automatic retries preserve the point of the app.
+**Impact:** Incorrect credentials, session limits and blocked accounts still pause immediately. Retries remain one-at-a-time and capped at three automatic logins per hour. Version is now 1.0.1 on desktop, Android, website and package.
+**Follow-ups:** Verify the retry timing against the live college portal and record a physical Android login.
+
 ## [2026-12-08] - Konneva v1.0.0
 **What changed:** Bumped the desktop, UI, Android, Omarchy package, website fallback and update manifest to `1.0.0`; Android version code is now `3`, and the portal request user agent reports `1.0.0`. Published the v1.0.0 release with Windows, Omarchy/Arch, Android and checksum assets and refreshed the README, install guide, support matrix, device/testing logs and release notes.
 **Why:** The owner asked for the first official public version after the Windows, Omarchy and Android builds were working.

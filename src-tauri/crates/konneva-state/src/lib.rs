@@ -131,7 +131,7 @@ pub enum Effect {
     StartMonitor,
     StopMonitor,
     Probe { profile_id: String },
-    Login { profile_id: String },
+    Login { profile_id: String, retry: bool },
     CancelInFlight,
     ScheduleRetry { delay_ms: u64 },
     CancelRetry,
@@ -483,7 +483,8 @@ impl StateMachine {
                 let mut effects = vec![Effect::TrayState(TrayState::AuthRequired)];
 
                 if self.allow_auto_login {
-                    effects.extend(self.begin_login(&profile));
+                    let retry = self.attempt > 0;
+                    effects.extend(self.begin_login(&profile, retry));
                 } else {
                     effects.push(Effect::Log {
                         level: LogLevel::Warn,
@@ -624,7 +625,7 @@ impl StateMachine {
             }
             LoginResult::Transient(reason) => {
                 self.attempt = self.attempt.saturating_add(1);
-                let delay = backoff_ms(self.attempt);
+                let delay = login_retry_ms(self.attempt);
                 self.state = AppState::Backoff {
                     profile_id: profile.id.clone(),
                     attempt: self.attempt,
@@ -641,23 +642,46 @@ impl StateMachine {
                 ]
             }
             LoginResult::Unexpected(message) => {
-                self.state = AppState::Error {
-                    profile_id: Some(profile.id.clone()),
-                    message: message.clone(),
-                };
-                self.allow_auto_login = false;
-                self.failed_profile = Some(profile.id.clone());
+                self.attempt = self.attempt.saturating_add(1);
+                // A freshly associated portal often answers the first request
+                // before its session is ready. Retry twice after a short pause;
+                // only pause automatic login if the response stays unreadable.
+                if self.attempt <= 2 {
+                    let delay = login_retry_ms(self.attempt);
+                    self.state = AppState::Backoff {
+                        profile_id: profile.id.clone(),
+                        attempt: self.attempt,
+                        reason: TransientReason::Http5xx,
+                    };
+                    vec![
+                        Effect::TrayState(TrayState::Error),
+                        Effect::ScheduleRetry { delay_ms: delay },
+                        Effect::Log {
+                            level: LogLevel::Warn,
+                            message: SafeMsg::new(format!(
+                                "unexpected login response; retrying: {message:?}"
+                            )),
+                        },
+                    ]
+                } else {
+                    self.state = AppState::Error {
+                        profile_id: Some(profile.id.clone()),
+                        message: message.clone(),
+                    };
+                    self.allow_auto_login = false;
+                    self.failed_profile = Some(profile.id.clone());
 
-                vec![
-                    Effect::TrayState(TrayState::Error),
-                    Effect::Notify(SafeMsg::new(
-                        "The portal returned an unexpected response. Konneva stopped retrying automatically.",
-                    )),
-                    Effect::Log {
-                        level: LogLevel::Warn,
-                        message,
-                    },
-                ]
+                    vec![
+                        Effect::TrayState(TrayState::Error),
+                        Effect::Notify(SafeMsg::new(
+                            "The portal returned an unexpected response. Konneva stopped retrying automatically.",
+                        )),
+                        Effect::Log {
+                            level: LogLevel::Warn,
+                            message,
+                        },
+                    ]
+                }
             }
         }
     }
@@ -935,7 +959,7 @@ impl StateMachine {
         ]
     }
 
-    fn begin_login(&mut self, profile: &Profile) -> Vec<Effect> {
+    fn begin_login(&mut self, profile: &Profile, retry: bool) -> Vec<Effect> {
         if self.login_in_flight {
             return Vec::new();
         }
@@ -948,6 +972,7 @@ impl StateMachine {
         vec![
             Effect::Login {
                 profile_id: profile.id.clone(),
+                retry,
             },
             Effect::TrayState(TrayState::Authenticating),
         ]
@@ -1012,6 +1037,18 @@ pub fn setup_reason_for_selection(selection: &ProviderSelection) -> Option<Setup
 }
 
 /// Bounded exponential backoff. Jitter is applied by the supervisor.
+/// Login failures get a short, bounded retry window before the normal
+/// connectivity backoff. Three rapid attempts cover portal readiness races
+/// without letting a broken portal see a tight loop.
+pub fn login_retry_ms(attempt: u32) -> u64 {
+    match attempt {
+        1 => 5_000,
+        2 => 10_000,
+        3 => 20_000,
+        _ => backoff_ms(attempt.saturating_sub(3)),
+    }
+}
+
 pub fn backoff_ms(attempt: u32) -> u64 {
     // Start at one minute: a campus portal should never see a 10-second retry
     // loop from a large number of clients. The supervisor adds 0–20% jitter.
@@ -1236,7 +1273,7 @@ mod tests {
         ));
         assert!(effects.iter().any(|effect| matches!(
             effect,
-            Effect::ScheduleRetry { delay_ms } if *delay_ms == 60_000
+            Effect::ScheduleRetry { delay_ms } if *delay_ms == 5_000
         )));
 
         let effects = machine.reduce(Event::RetryTimerFired);
@@ -1726,8 +1763,12 @@ mod tests {
                 let is_start = matches!(event, Event::UserStart);
                 let portal_this_event =
                     matches!(event, Event::ProbeFinished(ProbeClass::PortalIntercept));
-                let transient_finish =
-                    matches!(event, Event::LoginFinished(LoginResult::Transient(_)));
+                let transient_finish = matches!(
+                    event,
+                    Event::LoginFinished(
+                        LoginResult::Transient(_) | LoginResult::Unexpected(_)
+                    )
+                );
 
                 let effects = machine.reduce(event.clone());
 

@@ -1,8 +1,8 @@
 # Install Konneva
 
-> **Status: v1.0.0.** The Windows/Linux artifact is the unsigned `1.0.0`
+> **Status: v1.0.1.** The Windows/Linux artifact is the unsigned `1.0.1`
 > release: <https://konneva.dartalib.tech> or the
-> [GitHub release](https://github.com/TalibMushtaq/Konneva/releases/tag/v1.0.0).
+> [GitHub release](https://github.com/TalibMushtaq/Konneva/releases/tag/v1.0.1).
 > The Windows installer is not code-signed yet, so SmartScreen will warn. Use
 > these instructions for a local test build too.
 
@@ -11,7 +11,7 @@
 1. Download the NSIS `.exe` from the release and the matching `SHA256SUMS.txt`.
 2. Verify the hash in PowerShell:
    ```powershell
-   Get-FileHash .\Konneva_1.0.0_x64-setup.exe -Algorithm SHA256
+   Get-FileHash .\Konneva_1.0.1_x64-setup.exe -Algorithm SHA256
    ```
    Compare it with the release checksum.
 3. Run the installer. It is per-user and does **not** require administrator
@@ -37,9 +37,9 @@ A ready-built package is attached to each release. AUR submission is paused
 until an AUR account is available, so install the direct package:
 
 ```bash
-# Download konneva-1.0.0-1-x86_64.pkg.tar.zst from the release page
+# Download konneva-1.0.1-1-x86_64.pkg.tar.zst from the release page
 sha256sum -c --ignore-missing SHA256SUMS.txt        # verify, optional but recommended
-sudo pacman -U ./konneva-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./konneva-1.0.1-1-x86_64.pkg.tar.zst
 konneva                            # start the widget
 ```
 
@@ -95,7 +95,7 @@ decisions.
 
 The Android app is sideloaded, not installed from Google Play:
 
-1. Download `Konneva-1.0.0-android.apk` from the website or release.
+1. Download `Konneva-1.0.1-android.apk` from the website or release.
 2. Allow installs from your browser/file manager when prompted.
 3. Open Konneva and grant notification, location and nearby-Wi-Fi permissions.
    On Android 10+, set Location to **Allow all the time** for background SSID checks.
@@ -110,7 +110,7 @@ credentials, SSID or portal data.
 ## Ubuntu LTS
 
 ```bash
-sudo apt install ./Konneva_1.0.0_amd64.deb
+sudo apt install ./Konneva_1.0.1_amd64.deb
 ```
 
 The package is per-machine because `.deb` installation uses system paths.
@@ -119,7 +119,7 @@ Start it from the application menu or run `konneva`.
 ## Fedora
 
 ```bash
-sudo dnf install ./Konneva-1.0.0-1.x86_64.rpm
+sudo dnf install ./Konneva-1.0.1-1.x86_64.rpm
 ```
 
 Start it from the application menu or run `konneva`.
@@ -136,7 +136,7 @@ Start it from the application menu or run `konneva`.
 ## Anonymous usage count
 
 Konneva sends a random install ID, platform and version to
-`https://konneva.vercel.app/api/presence` (falling back to the custom domain) while connected. It never sends the
+`https://konneva.vercel.app/api/presence` (falling back to `konneva.dartalib.tech`) while connected. It never sends the
 username, password, SSID or portal data. Disable **Share anonymous usage count**
 in Settings to stop future heartbeats.
 

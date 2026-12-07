@@ -10,7 +10,7 @@
 | Arch + KDE Plasma | AUR | Paused | AUR submission paused |
 | Ubuntu LTS / GNOME | `.deb` | **Container install only** | Package install/remove in Ubuntu 24.04 Docker passed; GUI/tray/login not tested |
 | Fedora / GNOME | `.rpm` | **Container install only** | Package install/remove in Fedora Docker passed; GUI/tray/login not tested |
-| Windows 11 | NSIS per-user `.exe` | **Verified (v1.0.0)** | Install, SmartScreen, widget, tray, keyring, autostart, uninstall and login verified on the owner’s machine |
+| Windows 11 | NSIS per-user `.exe` | **Verified (v1.0.1)** | Install, SmartScreen, widget, tray, keyring, autostart, uninstall and login verified on the owner’s machine |
 | Windows 10 22H2 | NSIS per-user `.exe` | Best-effort, untested | Not in the v1 test matrix |
 | Android 8+ | Sideloaded signed APK | **Pilot built; emulator smoke test** | UI, background service, ongoing notification, SSID band-variant matching and anonymous count setting verified on an Android 17 emulator; real-device portal login pending |
 

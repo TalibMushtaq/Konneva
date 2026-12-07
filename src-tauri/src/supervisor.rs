@@ -64,6 +64,7 @@ const AUTO_LOGIN_COOLDOWN: Duration = Duration::from_secs(60);
 const AUTO_LOGIN_WINDOW: Duration = Duration::from_secs(3600);
 const AUTO_LOGIN_MAX: usize = 3;
 const AUTO_LOGIN_JITTER_MS: u64 = 30_000;
+const AUTO_LOGIN_SETTLE_MS: u64 = 4_000;
 const PRESENCE_INTERVAL: Duration = Duration::from_secs(300);
 
 /// Best-effort anonymous presence. It only runs while the app is connected,
@@ -150,11 +151,14 @@ impl LoginLimiter {
         self.manual_until.is_some_and(|until| now <= until)
     }
 
-    fn allow_auto(&mut self, profile_id: &str, now: Instant) -> bool {
-        if self
-            .last_auto
-            .get(profile_id)
-            .is_some_and(|last| now.duration_since(*last) < AUTO_LOGIN_COOLDOWN)
+    fn allow_auto(&mut self, profile_id: &str, now: Instant, retry: bool) -> bool {
+        // A retry after a transient failure may skip the normal cooldown, but
+        // the hourly cap still applies. Invalid credentials never reach here.
+        if !retry
+            && self
+                .last_auto
+                .get(profile_id)
+                .is_some_and(|last| now.duration_since(*last) < AUTO_LOGIN_COOLDOWN)
         {
             return false;
         }
@@ -303,9 +307,9 @@ impl Supervisor {
                 Effect::StartMonitor => self.start_monitor().await,
                 Effect::StopMonitor => self.stop_monitor().await,
                 Effect::Probe { profile_id } => self.spawn_probe(profile_id),
-                Effect::Login { profile_id } => {
+                Effect::Login { profile_id, retry } => {
                     let automatic = !self.login_limiter.manual_active(Instant::now());
-                    self.spawn_login(profile_id, automatic);
+                    self.spawn_login(profile_id, automatic, retry);
                 }
                 Effect::CancelInFlight => {
                     abort(&mut self.probe_task);
@@ -500,9 +504,9 @@ impl Supervisor {
         }));
     }
 
-    fn spawn_login(&mut self, profile_id: String, automatic: bool) {
+    fn spawn_login(&mut self, profile_id: String, automatic: bool, retry: bool) {
         let now = Instant::now();
-        if automatic && !self.login_limiter.allow_auto(&profile_id, now) {
+        if automatic && !self.login_limiter.allow_auto(&profile_id, now, retry) {
             let _ = self.events.send(Event::LoginSuppressed(SafeMsg::new(
                 "Automatic login is paused to protect the campus portal. Use “Log in now” if you need to retry.",
             )));
@@ -519,8 +523,15 @@ impl Supervisor {
 
         self.login_task = Some(tokio::spawn(async move {
             if automatic {
-                // Spread logins from many clients instead of firing in lockstep.
-                let delay = fastrand::u64(0..=AUTO_LOGIN_JITTER_MS);
+                // Give the portal a few seconds to finish setting up its
+                // session after association; a retry skips this settle delay.
+                if !retry {
+                    tokio::time::sleep(Duration::from_millis(AUTO_LOGIN_SETTLE_MS)).await;
+                }
+                // Spread first logins from many clients, but keep automatic
+                // retries responsive so a readiness race does not look stuck.
+                let jitter_max = if retry { 2_000 } else { AUTO_LOGIN_JITTER_MS };
+                let delay = fastrand::u64(0..=jitter_max);
                 tokio::time::sleep(Duration::from_millis(delay)).await;
             }
             if !gate.try_begin() {
@@ -863,11 +874,11 @@ mod tests {
         let mut limiter = LoginLimiter::default();
         let start = Instant::now();
 
-        assert!(limiter.allow_auto("college", start));
-        assert!(!limiter.allow_auto("college", start + Duration::from_secs(30)));
-        assert!(limiter.allow_auto("college", start + Duration::from_secs(61)));
-        assert!(limiter.allow_auto("college", start + Duration::from_secs(122)));
-        assert!(!limiter.allow_auto("college", start + Duration::from_secs(183)));
+        assert!(limiter.allow_auto("college", start, false));
+        assert!(!limiter.allow_auto("college", start + Duration::from_secs(30), false));
+        assert!(limiter.allow_auto("college", start + Duration::from_secs(61), false));
+        assert!(limiter.allow_auto("college", start + Duration::from_secs(122), false));
+        assert!(!limiter.allow_auto("college", start + Duration::from_secs(183), false));
     }
 
     #[test]

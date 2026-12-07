@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: v1.0.0 (2026-12-08).** Windows 11, Omarchy/Arch and Android are available from <https://konneva.dartalib.tech> and the [v1.0.0 release](https://github.com/TalibMushtaq/Konneva/releases/tag/v1.0.0). The Windows installer is still **unsigned** (SmartScreen warns); signing is deferred because there is no budget. Android is a sideloaded pilot with a foreground service and notification. Windows 11 is verified on the owner’s machine for install, SmartScreen, tray, keyring, autostart, uninstall and login; Omarchy is verified for install, launch and live login. Ubuntu/Fedora desktop testing and the AUR submission remain paused. The v1 website adds per-OS install guides, a live anonymous active/device count, and Android status/settings screens. Live login, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy; a manual screen-reader pass and a physical Android portal login remain pending. Campus SSIDs with band suffixes (for example “Alvas WiFi” and “Alvas WiFi 5G (T)”) now match and update automatically.
+**Status: v1.0.1 (2026-12-08).** Windows 11, Omarchy/Arch and Android are available from <https://konneva.dartalib.tech> and the [v1.0.1 release](https://github.com/TalibMushtaq/Konneva/releases/tag/v1.0.0). The Windows installer is still **unsigned** (SmartScreen warns); signing is deferred because there is no budget. Android is a sideloaded pilot with a foreground service and notification. Windows 11 is verified on the owner’s machine for install, SmartScreen, tray, keyring, autostart, uninstall and login; Omarchy is verified for install, launch and live login. Ubuntu/Fedora desktop testing and the AUR submission remain paused. The v1 website adds per-OS install guides, a live anonymous active/device count, and Android status/settings screens. Live login, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy; a manual screen-reader pass and a physical Android portal login remain pending. Campus SSIDs with band suffixes (for example “Alvas WiFi” and “Alvas WiFi 5G (T)”) now match and update automatically.
 
 ## What v1 will do
 
@@ -49,8 +49,8 @@ See [`docs/support-matrix.md`](docs/support-matrix.md).
 ## Install
 
 Website: <https://konneva.dartalib.tech>  
-Android APK: <https://github.com/TalibMushtaq/Konneva/releases/download/v1.0.0/Konneva-1.0.0-android.apk>  
-GitHub release: <https://github.com/TalibMushtaq/Konneva/releases/tag/v1.0.0>
+Android APK: <https://github.com/TalibMushtaq/Konneva/releases/download/v1.0.1/Konneva-1.0.1-android.apk>  
+GitHub release: <https://github.com/TalibMushtaq/Konneva/releases/tag/v1.0.1>
 
 - [`docs/install.md`](docs/install.md)
 - [`docs/uninstall.md`](docs/uninstall.md)

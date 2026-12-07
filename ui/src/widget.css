@@ -70,6 +70,10 @@
 .kw[data-state="busy"] {
   --kw-win: #2455e8;
 }
+.kw[data-state="retry"] {
+  --kw-win: #f2b01e;
+  --kw-fg: #1b1400;
+}
 .kw[data-state="off"] {
   --kw-win: #5d6b7c;
 }
@@ -231,7 +235,8 @@
   color: var(--kw-fg);
 }
 
-.kw[data-state="auth"] .kw-ib-win:hover {
+.kw[data-state="auth"] .kw-ib-win:hover,
+.kw[data-state="retry"] .kw-ib-win:hover {
   background: rgba(0, 0, 0, 0.1);
 }
 
@@ -328,7 +333,8 @@
   transform: rotate(78deg);
 }
 
-.kw[data-state="busy"] .kw-arm {
+.kw[data-state="busy"] .kw-arm,
+.kw[data-state="retry"] .kw-arm {
   animation: kw-lift 2.6s ease-in-out infinite;
 }
 

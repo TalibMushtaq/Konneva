@@ -62,6 +62,7 @@
 | 2026-12-08 | Android v1.0.0 UI and SSID variants | Android 17 x86_64 emulator | Install signed 1.0.0 APK; check version/author, presence toggle; save “AndroidWifi 5G” while connected to “AndroidWifi” | PASS (v1.0.0 + author shown; count toggle present; band variant matched and saved name normalized to “AndroidWifi”) |
 | 2026-12-08 | Presence API contract | Local Next.js + mock Upstash pipeline | POST two install IDs, read stats, deactivate one | PASS (active/device/today counts update; active removal works; unconfigured mode hides the counter) |
 | 2026-12-08 | v1.0.0 build and package | GitHub Actions + Omarchy/Arch host | Tag `v1.0.0`; Windows NSIS, `.deb`, `.rpm`; local `makepkg` | PASS (workflow and checksums green; `konneva-1.0.0-1-x86_64.pkg.tar.zst` built) |
+| 2026-12-08 | v1.0.1 retry scheduling | Rust reducer + Android build | Transient and unexpected login results; settle delay; one-login guard and hourly cap | PASS (5/10/20 s retry schedule, invalid credentials still pause, UI shows “Retrying…”, Android compiles) |
 
 ## Test matrix
 

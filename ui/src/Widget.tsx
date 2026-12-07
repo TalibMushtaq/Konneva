@@ -3,7 +3,7 @@ import { api } from "./api";
 import type { Profile, Status, UpdateInfo } from "./types";
 import { formatTime, guidance, stateLabel } from "./lib/guidance";
 
-type Tone = "ok" | "auth" | "busy" | "off" | "err" | "lock";
+type Tone = "ok" | "auth" | "busy" | "retry" | "off" | "err" | "lock";
 type Tab = "networks" | "activity" | "settings";
 
 function widgetTone(status: Status | null): Tone {
@@ -22,9 +22,10 @@ function widgetTone(status: Status | null): Tone {
     case "Probing":
     case "Authenticating":
       return "busy";
+    case "Backoff":
+      return "retry";
     case "AuthFailed":
     case "Error":
-    case "Backoff":
       return "err";
     default:
       return "off";
@@ -53,6 +54,13 @@ function widgetCopy(tone: Tone) {
         short: "Signing in",
         sub: "One attempt is in flight. No retries are hidden.",
         action: "Signing in…",
+      };
+    case "retry":
+      return {
+        title: "Retrying…",
+        short: "Retrying",
+        sub: "Temporary failure. Konneva will try again in a few seconds.",
+        action: "Retry now",
       };
     case "err":
       return {
@@ -98,6 +106,7 @@ function MapFx({ tone }: { tone: Tone }) {
       );
     case "auth":
     case "busy":
+    case "retry":
     case "err":
       return (
         <g className="kw-fx" aria-hidden="true">
