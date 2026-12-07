@@ -294,6 +294,30 @@ pub async fn retry_keyring(runtime: State<'_, Runtime>) -> CommandResult<Keyring
     Ok(diagnostics.into())
 }
 
+#[derive(serde::Serialize)]
+pub struct UpdateInfoDto {
+    pub version: String,
+    pub url: String,
+}
+
+#[tauri::command]
+pub async fn check_for_update() -> Option<UpdateInfoDto> {
+    konneva_net::check_for_update()
+        .await
+        .map(|update| UpdateInfoDto {
+            version: update.version,
+            url: update.url,
+        })
+}
+
+#[tauri::command]
+pub fn open_release_page(version: String) -> CommandResult<()> {
+    let version =
+        semver::Version::parse(&version).map_err(|_| "invalid update version".to_string())?;
+    let url = format!("https://github.com/TalibMushtaq/Konneva/releases/tag/v{version}");
+    open_external(&url).map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 pub fn open_portal(runtime: State<'_, Runtime>, profile_id: String) -> CommandResult<()> {
     let profile = find_profile(&runtime, &profile_id)?;

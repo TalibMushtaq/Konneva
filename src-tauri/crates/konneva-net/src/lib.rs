@@ -865,6 +865,51 @@ fn sort_networks(networks: BTreeMap<String, WifiNetwork>) -> Vec<WifiNetwork> {
     networks
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdateInfo {
+    pub version: String,
+    pub url: String,
+}
+
+const UPDATE_MANIFEST_URL: &str =
+    "https://raw.githubusercontent.com/TalibMushtaq/Konneva/main/update.json";
+
+/// Notify-only update check. It reads a small static manifest and returns a
+/// trusted GitHub release URL; it never downloads or installs anything.
+///
+/// Failures are intentionally silent: an update check must not interrupt
+/// portal login or show an error when the user is offline.
+pub async fn check_for_update() -> Option<UpdateInfo> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(4))
+        .timeout(Duration::from_secs(8))
+        .user_agent(format!("Konneva/{}", env!("CARGO_PKG_VERSION")))
+        .build()
+        .ok()?;
+
+    let response = client.get(UPDATE_MANIFEST_URL).send().await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let body = response.text().await.ok()?;
+    update_from_manifest(env!("CARGO_PKG_VERSION"), &body)
+}
+
+fn update_from_manifest(current: &str, body: &str) -> Option<UpdateInfo> {
+    let manifest: serde_json::Value = serde_json::from_str(body).ok()?;
+    let latest = semver::Version::parse(manifest.get("version")?.as_str()?).ok()?;
+    let current = semver::Version::parse(current).ok()?;
+    if latest <= current {
+        return None;
+    }
+
+    Some(UpdateInfo {
+        version: latest.to_string(),
+        url: format!("https://github.com/TalibMushtaq/Konneva/releases/tag/v{latest}"),
+    })
+}
+
 /// Prove the portal is reachable from the Wi-Fi source address before sending
 /// credentials. This is not a substitute for the HTTP guard; it is a path check.
 pub async fn preflight_tcp_from(
@@ -1451,6 +1496,21 @@ mod tests {
         assert!(networks[0].connected);
         assert_eq!(networks[1].ssid, "Guest");
         assert!(networks[1].security.is_none());
+    }
+
+    #[test]
+    fn update_manifest_only_offers_newer_versions() {
+        assert_eq!(
+            update_from_manifest("0.2.2", r#"{"version":"0.2.3"}"#),
+            Some(UpdateInfo {
+                version: "0.2.3".to_string(),
+                url: "https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3".to_string(),
+            })
+        );
+        assert!(update_from_manifest("0.2.3", r#"{"version":"0.2.3"}"#).is_none());
+        assert!(update_from_manifest("0.2.3", r#"{"version":"0.2.2"}"#).is_none());
+        assert!(update_from_manifest("0.2.3", r#"{"version":"not-semver"}"#).is_none());
+        assert!(update_from_manifest("0.2.3", "not json").is_none());
     }
 
     #[test]

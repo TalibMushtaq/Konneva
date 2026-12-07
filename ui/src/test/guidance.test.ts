@@ -24,7 +24,7 @@ describe("guidance", () => {
 
   it("explains invalid credentials without blaming the network", () => {
     const hint = guidance({ ...base, state: "AuthFailed" });
-    expect(hint?.title).toBe("The portal rejected the credentials");
+    expect(hint?.title).toBe("Login paused");
     expect(hint?.body).toContain("will not retry automatically");
   });
 });

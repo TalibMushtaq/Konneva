@@ -66,3 +66,10 @@ checksum. Keep old releases and checksums published.
 - Semantic version for the app.
 - Update `CHANGELOG.md`.
 - Keep the Tauri `version`, workspace version and package versions consistent.
+
+## Update notice manifest
+
+Before publishing a release, update the root `update.json` to the new version
+number. The app reads that file from `main` and only shows a link to the GitHub
+release; it never downloads or installs automatically. `update.json` is not
+part of the installer artifacts.

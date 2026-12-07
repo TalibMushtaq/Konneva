@@ -7,12 +7,16 @@ import type {
   ProviderInfo,
   Settings,
   Status,
+  UpdateInfo,
   WifiNetwork,
 } from "./types";
 
 export const api = {
   getStatus: () => invoke<Status>("get_status"),
   scanWifi: () => invoke<WifiNetwork[]>("scan_wifi"),
+  checkForUpdate: () => invoke<UpdateInfo | null>("check_for_update"),
+  openReleasePage: (version: string) =>
+    invoke<void>("open_release_page", { version }),
   startMonitoring: () => invoke<void>("start_monitoring"),
   stopMonitoring: () => invoke<void>("stop_monitoring"),
   loginNow: () => invoke<void>("login_now"),
@@ -42,6 +46,7 @@ export const api = {
   setWindowMode: (expanded: boolean) =>
     invoke<void>("set_window_mode", { expanded }),
   hideWindow: () => invoke<void>("hide_window"),
+  minimizeWindow: () => invoke<void>("minimize_window"),
 };
 
 export const events = {

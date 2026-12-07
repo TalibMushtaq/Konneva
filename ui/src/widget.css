@@ -510,6 +510,22 @@
   font-weight: 600;
 }
 
+.kw-update {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 8px 0 4px;
+  border-top: 1px dashed var(--kw-line);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.kw-update > span {
+  margin-right: auto;
+  color: var(--kw-ink);
+}
+
 .kw-panel {
   padding: 0 0 6px;
   max-height: 150px;

@@ -2327,9 +2327,10 @@ dependencies = [
 
 [[package]]
 name = "konneva"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "async-trait",
+ "fastrand",
  "konneva-net",
  "konneva-provider-api",
  "konneva-provider-sophos",
@@ -2337,6 +2338,7 @@ dependencies = [
  "konneva-state",
  "konneva-types",
  "konneva-vault",
+ "semver",
  "serde",
  "serde_json",
  "tauri",
@@ -2352,13 +2354,14 @@ dependencies = [
 
 [[package]]
 name = "konneva-net"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "async-trait",
  "futures-util",
  "konneva-provider-api",
  "konneva-types",
  "reqwest",
+ "semver",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
@@ -2370,7 +2373,7 @@ dependencies = [
 
 [[package]]
 name = "konneva-provider-api"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "async-trait",
  "konneva-types",
@@ -2380,7 +2383,7 @@ dependencies = [
 
 [[package]]
 name = "konneva-provider-sophos"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "async-trait",
  "http",
@@ -2395,7 +2398,7 @@ dependencies = [
 
 [[package]]
 name = "konneva-redact"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -2404,7 +2407,7 @@ dependencies = [
 
 [[package]]
 name = "konneva-state"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "konneva-provider-api",
  "konneva-types",
@@ -2415,7 +2418,7 @@ dependencies = [
 
 [[package]]
 name = "konneva-testkit"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "async-trait",
  "http",
@@ -2426,7 +2429,7 @@ dependencies = [
 
 [[package]]
 name = "konneva-types"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "http",
  "secrecy",
@@ -2439,7 +2442,7 @@ dependencies = [
 
 [[package]]
 name = "konneva-vault"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "keyring-core",
  "konneva-types",

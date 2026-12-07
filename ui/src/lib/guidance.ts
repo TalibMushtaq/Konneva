@@ -117,8 +117,10 @@ export function guidance(status: Status | null): Guidance | null {
     case "AuthFailed":
       return {
         tone: "error",
-        title: "The portal rejected the credentials",
-        body: "Konneva will not retry automatically. Edit the saved credentials or log in manually.",
+        title: "Login paused",
+        body: status.message
+          ? `${status.message} Konneva will not retry automatically.`
+          : "Konneva will not retry automatically. Edit the saved credentials or log in manually.",
       };
     case "ForeignNetwork":
       return {

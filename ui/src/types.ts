@@ -84,3 +84,8 @@ export type WifiNetwork = {
   security?: string | null;
   connected: boolean;
 };
+
+export type UpdateInfo = {
+  version: string;
+  url: string;
+};

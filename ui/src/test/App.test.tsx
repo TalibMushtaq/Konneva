@@ -26,6 +26,9 @@ const mocks = vi.hoisted(() => ({
   quit: vi.fn(),
   setWindowMode: vi.fn(),
   hideWindow: vi.fn(),
+  minimizeWindow: vi.fn(),
+  checkForUpdate: vi.fn(() => Promise.resolve(null)),
+  openReleasePage: vi.fn(),
 }));
 
 vi.mock("../api", () => ({

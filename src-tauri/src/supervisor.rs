@@ -3,9 +3,10 @@
 //! Events arrive from Wi-Fi monitors, timers, the UI and the credential vault.
 //! Effects spawn short-lived probe/login tasks and feed results back as events.
 
+use std::collections::{HashMap, VecDeque};
 use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use konneva_net::{
     GuardedClientConfig, GuardedHttpClient, MonitorHandle, ProbeClient, ProbeConfig, ProbeEndpoint,
@@ -59,6 +60,60 @@ impl Drop for GateGuard {
     }
 }
 
+const AUTO_LOGIN_COOLDOWN: Duration = Duration::from_secs(60);
+const AUTO_LOGIN_WINDOW: Duration = Duration::from_secs(3600);
+const AUTO_LOGIN_MAX: usize = 3;
+const AUTO_LOGIN_JITTER_MS: u64 = 30_000;
+
+/// Fleet-safety guard for automatic logins.
+///
+/// A single install must not hammer the campus portal during an outage or when
+/// thousands of clients start together. Manual "Log in now" bypasses the guard.
+#[derive(Default)]
+struct LoginLimiter {
+    last_auto: HashMap<String, Instant>,
+    auto_attempts: HashMap<String, VecDeque<Instant>>,
+    manual_until: Option<Instant>,
+}
+
+impl LoginLimiter {
+    fn note_manual(&mut self, now: Instant) {
+        self.manual_until = Some(now + Duration::from_secs(60));
+    }
+
+    fn manual_active(&self, now: Instant) -> bool {
+        self.manual_until.is_some_and(|until| now <= until)
+    }
+
+    fn allow_auto(&mut self, profile_id: &str, now: Instant) -> bool {
+        if self
+            .last_auto
+            .get(profile_id)
+            .is_some_and(|last| now.duration_since(*last) < AUTO_LOGIN_COOLDOWN)
+        {
+            return false;
+        }
+
+        let attempts = self
+            .auto_attempts
+            .entry(profile_id.to_string())
+            .or_default();
+        while attempts
+            .front()
+            .is_some_and(|attempt| now.duration_since(*attempt) > AUTO_LOGIN_WINDOW)
+        {
+            attempts.pop_front();
+        }
+        if attempts.len() >= AUTO_LOGIN_MAX {
+            return false;
+        }
+
+        attempts.push_back(now);
+        self.last_auto.insert(profile_id.to_string(), now);
+        true
+    }
+}
+
 pub struct Supervisor {
     state: StateMachine,
     config: Arc<tokio::sync::RwLock<AppConfig>>,
@@ -75,6 +130,7 @@ pub struct Supervisor {
     retry_timer: Option<JoinHandle<()>>,
     probe_timer: Option<JoinHandle<()>>,
     login_gate: Arc<LoginGate>,
+    login_limiter: LoginLimiter,
     probe_label: Option<String>,
     last_login_ms: Option<u64>,
     last_state: String,
@@ -113,6 +169,7 @@ pub fn spawn(
         retry_timer: None,
         probe_timer: None,
         login_gate: Arc::new(LoginGate::default()),
+        login_limiter: LoginLimiter::default(),
         probe_label: None,
         last_login_ms: None,
         last_state: "Stopped".to_string(),
@@ -145,6 +202,9 @@ impl Supervisor {
                     if let Event::ProbeFinished(class) = &event {
                         self.probe_label = Some(probe_label(*class).to_string());
                     }
+                    if matches!(&event, Event::UserLoginNow) {
+                        self.login_limiter.note_manual(Instant::now());
+                    }
                     if matches!(
                         &event,
                         Event::LoginFinished(
@@ -173,12 +233,16 @@ impl Supervisor {
                 Effect::StartMonitor => self.start_monitor().await,
                 Effect::StopMonitor => self.stop_monitor().await,
                 Effect::Probe { profile_id } => self.spawn_probe(profile_id),
-                Effect::Login { profile_id } => self.spawn_login(profile_id),
+                Effect::Login { profile_id } => {
+                    let automatic = !self.login_limiter.manual_active(Instant::now());
+                    self.spawn_login(profile_id, automatic);
+                }
                 Effect::CancelInFlight => {
                     abort(&mut self.probe_task);
                     abort(&mut self.login_task);
                 }
                 Effect::ScheduleRetry { delay_ms } => {
+                    let delay_ms = jitter_delay(delay_ms);
                     self.set_next_check(delay_ms);
                     schedule(
                         &mut self.retry_timer,
@@ -192,6 +256,7 @@ impl Supervisor {
                     self.set_next_check_clear();
                 }
                 Effect::ScheduleProbe { delay_ms } => {
+                    let delay_ms = jitter_delay(delay_ms);
                     self.set_next_check(delay_ms);
                     schedule(
                         &mut self.probe_timer,
@@ -337,7 +402,15 @@ impl Supervisor {
         }));
     }
 
-    fn spawn_login(&mut self, profile_id: String) {
+    fn spawn_login(&mut self, profile_id: String, automatic: bool) {
+        let now = Instant::now();
+        if automatic && !self.login_limiter.allow_auto(&profile_id, now) {
+            let _ = self.events.send(Event::LoginSuppressed(SafeMsg::new(
+                "Automatic login is paused to protect the campus portal. Use “Log in now” if you need to retry.",
+            )));
+            return;
+        }
+
         abort(&mut self.login_task);
         let events = self.events.clone();
         let config = self.config.clone();
@@ -347,6 +420,11 @@ impl Supervisor {
         let gate = self.login_gate.clone();
 
         self.login_task = Some(tokio::spawn(async move {
+            if automatic {
+                // Spread logins from many clients instead of firing in lockstep.
+                let delay = fastrand::u64(0..=AUTO_LOGIN_JITTER_MS);
+                tokio::time::sleep(Duration::from_millis(delay)).await;
+            }
             if !gate.try_begin() {
                 return;
             }
@@ -547,6 +625,13 @@ fn abort(task: &mut Option<JoinHandle<()>>) {
     }
 }
 
+/// Add 0–20% to a delay. Additive jitter avoids firing before a cooldown has
+/// elapsed while still spreading a fleet of clients.
+fn jitter_delay(delay_ms: u64) -> u64 {
+    let spread = (delay_ms / 5).max(1);
+    delay_ms.saturating_add(fastrand::u64(0..=spread))
+}
+
 fn schedule(
     slot: &mut Option<JoinHandle<()>>,
     delay_ms: u64,
@@ -620,6 +705,7 @@ fn event_label(event: &Event) -> &'static str {
         Event::ProbeTimerFired => "ProbeTimerFired",
         Event::PreflightFailed(_) => "PreflightFailed",
         Event::LoginFinished(_) => "LoginFinished",
+        Event::LoginSuppressed(_) => "LoginSuppressed",
         Event::RetryTimerFired => "RetryTimerFired",
         Event::CredentialsChanged => "CredentialsChanged",
         Event::ProfilesChanged(_) => "ProfilesChanged",
@@ -650,6 +736,38 @@ mod tests {
         assert_eq!(probe_label(ProbeClass::PortalIntercept), "portal");
         assert_eq!(probe_label(ProbeClass::NoInternet), "no-internet");
         assert_eq!(probe_label(ProbeClass::Unknown), "unknown");
+    }
+
+    #[test]
+    fn jitter_only_adds_time() {
+        for delay in [60_000, 300_000, 900_000] {
+            for _ in 0..50 {
+                let jittered = jitter_delay(delay);
+                assert!(jittered >= delay);
+                assert!(jittered <= delay + delay / 5);
+            }
+        }
+    }
+
+    #[test]
+    fn automatic_logins_have_a_cooldown_and_hourly_cap() {
+        let mut limiter = LoginLimiter::default();
+        let start = Instant::now();
+
+        assert!(limiter.allow_auto("college", start));
+        assert!(!limiter.allow_auto("college", start + Duration::from_secs(30)));
+        assert!(limiter.allow_auto("college", start + Duration::from_secs(61)));
+        assert!(limiter.allow_auto("college", start + Duration::from_secs(122)));
+        assert!(!limiter.allow_auto("college", start + Duration::from_secs(183)));
+    }
+
+    #[test]
+    fn manual_login_bypasses_the_limiter() {
+        let mut limiter = LoginLimiter::default();
+        let start = Instant::now();
+        limiter.note_manual(start);
+        assert!(limiter.manual_active(start));
+        assert!(!limiter.manual_active(start + Duration::from_secs(61)));
     }
 
     #[test]

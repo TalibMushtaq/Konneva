@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import type { Profile, Status } from "./types";
+import type { Profile, Status, UpdateInfo } from "./types";
 import { formatTime, guidance, stateLabel } from "./lib/guidance";
 
 type Tone = "ok" | "auth" | "busy" | "off" | "err" | "lock";
@@ -206,6 +206,10 @@ export function Widget({
   onSetup,
   onKeyring,
   onSettingsChanged,
+  update,
+  onOpenUpdate,
+  onDismissUpdate,
+  onMinimize,
 }: {
   status: Status | null;
   profiles: Profile[];
@@ -219,6 +223,10 @@ export function Widget({
   onSetup: () => void;
   onKeyring: () => void;
   onSettingsChanged: () => void;
+  update?: UpdateInfo | null;
+  onOpenUpdate?: () => void;
+  onDismissUpdate?: () => void;
+  onMinimize?: () => void;
 }) {
   const tone = widgetTone(status);
   const copy = widgetCopy(tone);
@@ -254,6 +262,8 @@ export function Widget({
     day: "numeric",
     month: "short",
   });
+  const isWindows =
+    typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
 
   return (
     <div className="kw" data-state={tone}>
@@ -282,6 +292,25 @@ export function Widget({
               <path d="M15 4h5v5M20 4l-8 8M9 20H4v-5M4 20l8-8" />
             </svg>
           </button>
+          {isWindows && onMinimize ? (
+            <button
+              type="button"
+              className="kw-ib"
+              aria-label="Minimize widget"
+              title="Minimize"
+              onClick={onMinimize}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              >
+                <path d="M5 12h14" />
+              </svg>
+            </button>
+          ) : null}
           <button
             type="button"
             className="kw-ib"
@@ -641,6 +670,30 @@ export function Widget({
                 Settings
               </button>
             </nav>
+
+            {update ? (
+              <div className="kw-update" role="status">
+                <span>Update {update.version} available</span>
+                <button
+                  type="button"
+                  className="kw-lnk"
+                  onClick={onOpenUpdate}
+                  disabled={!onOpenUpdate}
+                >
+                  Open
+                </button>
+                <button
+                  type="button"
+                  className="kw-ib"
+                  aria-label="Dismiss update"
+                  title="Dismiss update"
+                  onClick={onDismissUpdate}
+                  disabled={!onDismissUpdate}
+                >
+                  ×
+                </button>
+              </div>
+            ) : null}
           </div>
         </article>
       </div>

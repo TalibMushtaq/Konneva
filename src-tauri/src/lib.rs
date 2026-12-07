@@ -81,9 +81,12 @@ pub fn run() {
             commands::clear_log,
             commands::retry_keyring,
             commands::open_portal,
+            commands::check_for_update,
+            commands::open_release_page,
             commands::quit,
             window_mode::set_window_mode,
             window_mode::hide_window,
+            window_mode::minimize_window,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the Konneva desktop shell");

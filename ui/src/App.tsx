@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { api, events } from "./api";
-import type { Profile, ProviderInfo, Settings as AppSettings, Status } from "./types";
+import type {
+  Profile,
+  ProviderInfo,
+  Settings as AppSettings,
+  Status,
+  UpdateInfo,
+} from "./types";
 import { Banner, Button, StateChip } from "./components/ui";
 import { Dashboard } from "./screens/Dashboard";
 import { Credentials } from "./screens/Credentials";
@@ -23,6 +29,8 @@ const NAV: { id: Screen; label: string }[] = [
 ];
 
 function App() {
+  const isWindows =
+    typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
   const [status, setStatus] = useState<Status | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
@@ -41,6 +49,8 @@ function App() {
       return false;
     }
   });
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [updateDismissedVersion, setUpdateDismissedVersion] = useState<string | null>(null);
 
   const setMode = async (next: boolean) => {
     setExpanded(next);
@@ -108,6 +118,30 @@ function App() {
     return () => disposers.forEach((dispose) => dispose());
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const check = api.checkForUpdate;
+    if (!check) return;
+    check()
+      .then((info) => {
+        if (cancelled || !info) return;
+        setUpdate(info);
+        try {
+          if (localStorage.getItem(`konneva.updateDismissed.${info.version}`) === "1") {
+            setUpdateDismissedVersion(info.version);
+          }
+        } catch {
+          // Dismissal is a convenience; ignore storage failures.
+        }
+      })
+      .catch(() => {
+        // Update checks are best-effort and must never interrupt login.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const act = async (action: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
@@ -145,6 +179,25 @@ function App() {
     }
   };
 
+  const openUpdate = async () => {
+    if (!update) return;
+    try {
+      await api.openReleasePage(update.version);
+    } catch (reason) {
+      setError(String(reason));
+    }
+  };
+
+  const dismissUpdate = () => {
+    if (!update) return;
+    setUpdateDismissedVersion(update.version);
+    try {
+      localStorage.setItem(`konneva.updateDismissed.${update.version}`, "1");
+    } catch {
+      // Ignore storage errors; the banner can reappear next launch.
+    }
+  };
+
   const profileId = status?.profileId ?? profiles[0]?.id;
   const title = providers.find((provider) => provider.id === profiles[0]?.provider)?.displayName;
 
@@ -171,6 +224,10 @@ function App() {
           })
         }
         onSettingsChanged={refresh}
+        update={update && update.version !== updateDismissedVersion ? update : null}
+        onOpenUpdate={openUpdate}
+        onDismissUpdate={dismissUpdate}
+        onMinimize={() => act(() => api.minimizeWindow())}
       />
     );
   }
@@ -226,6 +283,19 @@ function App() {
           <div className="topbar-meta">
             <span className="muted small">{status?.ssid ?? "no SSID"}</span>
             {status ? <StateChip state={status.state} /> : null}
+            {isWindows ? (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Minimize window"
+                title="Minimize"
+                onClick={() => act(() => api.minimizeWindow())}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M5 12h14" />
+                </svg>
+              </button>
+            ) : null}
           </div>
         </header>
 
@@ -244,6 +314,24 @@ function App() {
           >
             Launch the widget when you sign in, so the campus Wi-Fi is handled without
             opening the app manually.
+          </Banner>
+        ) : null}
+
+        {update && update.version !== updateDismissedVersion ? (
+          <Banner
+            tone="info"
+            title={`Konneva ${update.version} is available`}
+            action={
+              <div className="inline-actions">
+                <Button variant="primary" onClick={openUpdate}>
+                  Open release page
+                </Button>
+                <Button onClick={dismissUpdate}>Later</Button>
+              </div>
+            }
+          >
+            A newer build is available on GitHub. Konneva will not download or install it
+            automatically.
           </Banner>
         ) : null}
 

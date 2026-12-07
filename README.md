@@ -15,6 +15,8 @@ Konneva is a small, always-resident desktop app that keeps you signed in to capt
 - Live in the system tray as a compact, frameless widget that opens above the
   taskbar; expand it into the full dashboard or hide it with one click. Start at
   login is optional.
+- Notify when a newer GitHub release exists and open its download page. The app
+  never downloads or installs updates automatically.
 - Be distributed to other students, so releases need signing, checksums, install docs and an honest support matrix.
 
 ## What v1 will not do
@@ -22,7 +24,8 @@ Konneva is a small, always-resident desktop app that keeps you signed in to capt
 - Bypass the firewall, keep a session alive artificially, or circumvent portal timeouts.
 - Send credentials to any network other than the matched profile.
 - Store credentials in plaintext, telemetry or a cloud account.
-- Load dynamic third-party provider code or auto-update itself.
+- Load dynamic third-party provider code or auto-update itself. A notify-only
+  version check links to GitHub releases; it does not download or install.
 - Render portal HTML inside the app.
 
 ## Supported today
@@ -144,6 +147,8 @@ cd src-tauri && cargo run -- --autostart
 ```
 
 The shell owns one supervisor task: it runs the reducer, starts the Wi-Fi monitor, probes, logs in through the guarded client, schedules timers, and updates the tray/UI from one shared status snapshot. IPC commands cover status, monitoring, login, credentials (write-only password), profiles, providers, settings, logs, keyring retry and quit. Logs are redacted and size-rotated; autostart lives in [`docs/autostart.md`](docs/autostart.md).
+
+The only non-portal network request is a best-effort, notify-only update check against a small version manifest on GitHub. It sends no credentials, username, SSID or telemetry, and it only offers a link to the release page; it never downloads or installs anything.
 
 The Linux Wi-Fi backend uses `nmcli` for an event stream plus a 15-second poll fallback. A direct NetworkManager D-Bus backend is also available behind the same `WifiMonitor` trait. The monitor returns SSID, IPv4, gateway, interface, default-route and VPN state. Probes are credential-free and bound to the Wi-Fi IPv4; they contact third-party connectivity endpoints, which is documented in [`docs/network.md`](docs/network.md). A source-address TCP preflight checks the portal path before credentials, and an active VPN or failed preflight stops the flow with a setup message instead of bypassing it.
 

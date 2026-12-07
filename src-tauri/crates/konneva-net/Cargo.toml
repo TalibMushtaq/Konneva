@@ -12,6 +12,7 @@ futures-util.workspace = true
 konneva-provider-api = { path = "../konneva-provider-api" }
 konneva-types = { path = "../konneva-types" }
 reqwest.workspace = true
+semver.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.3] - 2026-12-07 - Update notices and fleet-safe login
+**What changed:** Added a notify-only update checker: the app reads a small `update.json` manifest from GitHub, compares semver, and shows an “update available” banner/button that opens the release page. Nothing is downloaded or installed automatically. Added a Windows minimize button to the widget and dashboard top bar. Added fleet-safety guards: additive 0–20% jitter on probe/retry timers, 0–30 s jitter before automatic logins, a 60-second automatic-login cooldown, a cap of three automatic logins per profile per hour, and a longer transient backoff starting at 60 seconds. Manual “Log in now” bypasses the automatic-login limiter. The portal probe remains a credential-free HTTP health check; the login endpoint is only contacted when a portal is detected.
+**Why:** The owner wants update awareness without auto-update risk and wants to avoid a thundering herd or accidental DoS against the campus portal if many students run the app.
+**Impact:** Normal connected sessions still probe every 300 seconds and do not touch the login endpoint. Automatic logins are spread out and capped; when paused, the app asks the user to retry manually. The update check is best-effort and never blocks login.
+**Follow-ups:** Update `update.json` on every future release, test the Windows minimize button, and record the update/manual download flow in the docs.
+
 ## [0.2.2] - 2026-12-07 - Windows Wi-Fi detection fix
 **What changed:** Fixed the Windows Wi-Fi snapshot when `Get-NetAdapter -Physical`/`ifType` misses the connected adapter: the query now checks physical media type and interface description, prefers the adapter with a connection profile, falls back to `netsh wlan show interfaces` for the SSID, and handles UTF-16 PowerShell output. The wizard’s “Current connection” banner now uses the fresh scan result instead of only the possibly-stale status snapshot.
 **Why:** A tester connected to Wi-Fi saw “No Wi-Fi connection detected” in setup because the status snapshot had no SSID even though the network was connected.

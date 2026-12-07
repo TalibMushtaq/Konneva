@@ -42,6 +42,7 @@ pub enum AuthFailure {
     InvalidCredentials,
     SessionLimitReached,
     AccountBlocked(SafeMsg),
+    RateLimited(SafeMsg),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -115,6 +116,7 @@ pub enum Event {
     ProbeTimerFired,
     PreflightFailed(SafeMsg),
     LoginFinished(LoginResult),
+    LoginSuppressed(SafeMsg),
     RetryTimerFired,
     CredentialsChanged,
     ProfilesChanged(Vec<Profile>),
@@ -234,6 +236,7 @@ impl StateMachine {
             Event::ProbeTimerFired => self.on_probe_timer(),
             Event::PreflightFailed(message) => self.on_preflight_failed(message),
             Event::LoginFinished(result) => self.on_login_finished(result),
+            Event::LoginSuppressed(message) => self.on_login_suppressed(message),
             Event::RetryTimerFired => self.on_retry_timer(),
             Event::CredentialsChanged => self.on_credentials_changed(),
             Event::ProfilesChanged(profiles) => self.on_profiles_changed(profiles),
@@ -642,6 +645,33 @@ impl StateMachine {
         }
     }
 
+    fn on_login_suppressed(&mut self, message: SafeMsg) -> Vec<Effect> {
+        if !self.monitoring {
+            return Vec::new();
+        }
+
+        let Some(profile) = self.active_profile.clone() else {
+            return Vec::new();
+        };
+
+        self.login_in_flight = false;
+        self.allow_auto_login = false;
+        self.failed_profile = Some(profile.id.clone());
+        self.state = AppState::AuthFailed {
+            profile_id: profile.id,
+            failure: AuthFailure::RateLimited(message.clone()),
+        };
+
+        vec![
+            Effect::TrayState(TrayState::Error),
+            Effect::Notify(message),
+            Effect::Log {
+                level: LogLevel::Warn,
+                message: SafeMsg::new("automatic login paused by the rate limiter"),
+            },
+        ]
+    }
+
     fn on_retry_timer(&mut self) -> Vec<Effect> {
         if !matches!(&self.state, AppState::Backoff { .. }) {
             return Vec::new();
@@ -963,7 +993,9 @@ pub fn setup_reason_for_selection(selection: &ProviderSelection) -> Option<Setup
 
 /// Bounded exponential backoff. Jitter is applied by the supervisor.
 pub fn backoff_ms(attempt: u32) -> u64 {
-    const BASE: [u64; 5] = [10_000, 30_000, 120_000, 300_000, 600_000];
+    // Start at one minute: a campus portal should never see a 10-second retry
+    // loop from a large number of clients. The supervisor adds 0–20% jitter.
+    const BASE: [u64; 5] = [60_000, 120_000, 300_000, 600_000, 900_000];
     BASE[(attempt.saturating_sub(1) as usize).min(BASE.len() - 1)]
 }
 
@@ -1092,6 +1124,30 @@ mod tests {
     }
 
     #[test]
+    fn suppressed_login_pauses_until_user_action() {
+        let mut machine = machine();
+        reach_portal(&mut machine);
+
+        let effects = machine.reduce(Event::LoginSuppressed(SafeMsg::new(
+            "Automatic login paused to protect the portal",
+        )));
+
+        assert!(matches!(
+            machine.state(),
+            AppState::AuthFailed {
+                failure: AuthFailure::RateLimited(_),
+                ..
+            }
+        ));
+        assert!(!machine.auto_login_allowed());
+        assert!(
+            effects
+                .iter()
+                .any(|effect| matches!(effect, Effect::Notify(_)))
+        );
+    }
+
+    #[test]
     fn duplicate_portal_result_does_not_start_second_login() {
         let mut machine = machine();
         reach_portal(&mut machine);
@@ -1160,7 +1216,7 @@ mod tests {
         ));
         assert!(effects.iter().any(|effect| matches!(
             effect,
-            Effect::ScheduleRetry { delay_ms } if *delay_ms == 10_000
+            Effect::ScheduleRetry { delay_ms } if *delay_ms == 60_000
         )));
 
         let effects = machine.reduce(Event::RetryTimerFired);
@@ -1267,13 +1323,13 @@ mod tests {
 
     #[test]
     fn backoff_is_bounded() {
-        assert_eq!(backoff_ms(0), 10_000);
-        assert_eq!(backoff_ms(1), 10_000);
-        assert_eq!(backoff_ms(2), 30_000);
-        assert_eq!(backoff_ms(3), 120_000);
-        assert_eq!(backoff_ms(4), 300_000);
-        assert_eq!(backoff_ms(5), 600_000);
-        assert_eq!(backoff_ms(99), 600_000);
+        assert_eq!(backoff_ms(0), 60_000);
+        assert_eq!(backoff_ms(1), 60_000);
+        assert_eq!(backoff_ms(2), 120_000);
+        assert_eq!(backoff_ms(3), 300_000);
+        assert_eq!(backoff_ms(4), 600_000);
+        assert_eq!(backoff_ms(5), 900_000);
+        assert_eq!(backoff_ms(99), 900_000);
     }
 
     #[test]

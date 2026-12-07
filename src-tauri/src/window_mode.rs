@@ -104,3 +104,10 @@ pub fn hide_to_tray(app: &AppHandle) {
 pub fn hide_window(app: AppHandle) {
     hide_to_tray(&app);
 }
+
+#[tauri::command]
+pub fn minimize_window(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.minimize();
+    }
+}
