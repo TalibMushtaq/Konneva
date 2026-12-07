@@ -36,9 +36,9 @@ variables.
 4. If that also fails, it shows the known fallback version in
    `lib/releases.ts`.
 
-The Windows `.exe` and the Omarchy/Arch `.pkg.tar.zst` are selected from the
-release assets. Other Linux desktop support is paused, so no `.deb`/`.rpm`
-cards are shown.
+The Windows `.exe`, Omarchy/Arch `.pkg.tar.zst` and Android `.apk` are selected
+from the release assets. Other Linux desktop support is paused, so no
+`.deb`/`.rpm` cards are shown.
 
 No backend, API route, database or environment variable is required. The only
 network calls are made directly by the visitor's browser to GitHub.

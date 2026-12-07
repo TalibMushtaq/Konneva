@@ -10,6 +10,7 @@ import {
   fetchLatestRelease,
   formatBytes,
   formatDate,
+  androidAsset,
   fullDigest,
   omarchyAsset,
   shortDigest,
@@ -71,6 +72,7 @@ export function DownloadCard() {
 
   const windows = windowsAsset(release);
   const arch = omarchyAsset(release);
+  const android = androidAsset(release);
   const checksums = checksumsAsset(release);
   const unsigned = unsignedAsset(release);
   const digest = fullDigest(windows?.digest ?? null);
@@ -189,7 +191,7 @@ export function DownloadCard() {
 
       <p className="fine install-note">
         Unsigned pilot: Windows SmartScreen will warn. Verify the SHA-256 before running.
-        Other Linux desktop support is paused; the Omarchy package is available below.
+        Other Linux desktop support is paused; Omarchy and Android are available below.
       </p>
 
       {arch ? (
@@ -219,6 +221,37 @@ konneva`}</code>
           <p className="fine">
             Uninstall with <code>sudo pacman -Rns konneva</code>. Enable “Start with system” in
             Konneva Settings for autostart.
+          </p>
+        </div>
+      ) : null}
+
+      {android ? (
+        <div className="arch-install">
+          <div className="install-head arch-head">
+            <div>
+              <p className="eyebrow">Android</p>
+              <h3>Pilot APK</h3>
+              <p className="install-sub">
+                Android 8+ · sideload · <span className="inline-tag">not Play Store</span>
+              </p>
+            </div>
+            <a className="button ghost" href={android.url} download rel="noreferrer">
+              Download APK
+            </a>
+          </div>
+
+          <ol className="install-steps">
+            <li>Download the APK on the phone.</li>
+            <li>Allow installs from your browser or file manager when prompted.</li>
+            <li>
+              Open Konneva and grant notification + location/nearby-Wi-Fi permissions.
+            </li>
+            <li>Enter the SSID, portal details and login, then tap Save and Start.</li>
+          </ol>
+          <p className="fine">
+            Runs as a foreground service with a compact ongoing notification and a manual
+            “Log in now” action. The APK is signed with the project pilot key, not a Play Store
+            key.
           </p>
         </div>
       ) : null}

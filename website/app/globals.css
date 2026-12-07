@@ -730,6 +730,14 @@ h3 {
   color: var(--ink);
 }
 
+.install-steps {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
 .install-links {
   display: flex;
   flex-wrap: wrap;

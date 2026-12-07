@@ -79,6 +79,12 @@ function fallbackAssets(version: string): ReleaseAsset[] {
       digest: null,
     },
     {
+      name: `Konneva-${version}-android.apk`,
+      size: 0,
+      url: assetUrl(version, `Konneva-${version}-android.apk`),
+      digest: null,
+    },
+    {
       name: "UNSIGNED-PILOT.txt",
       size: 0,
       url: assetUrl(version, "UNSIGNED-PILOT.txt"),
@@ -179,6 +185,12 @@ export function windowsAsset(release: ReleaseInfo): ReleaseAsset | undefined {
 export function omarchyAsset(release: ReleaseInfo): ReleaseAsset | undefined {
   return release.assets.find(
     (asset) => asset.name.endsWith(".pkg.tar.zst") && !asset.name.includes("-debug"),
+  );
+}
+
+export function androidAsset(release: ReleaseInfo): ReleaseAsset | undefined {
+  return release.assets.find(
+    (asset) => asset.name.endsWith(".apk") && !asset.name.includes("-debug"),
   );
 }
 

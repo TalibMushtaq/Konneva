@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="green">#42D6C5</color>
+    <color name="green_dark">#2FBFAF</color>
+    <color name="teal">#42D6C5</color>
+    <color name="navy">#0A0D20</color>
+    <color name="paper">#12173A</color>
+    <color name="page">#0A0D20</color>
+    <color name="ink">#E9ECFA</color>
+    <color name="muted">#9AA2C7</color>
+    <color name="line">#2A3160</color>
+    <color name="danger">#F28B82</color>
+    <color name="warning">#F2B01E</color>
+    <color name="white">#FFFFFF</color>
+    <color name="on_green">#06251C</color>
+</resources>

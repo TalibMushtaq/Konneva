@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Android Kotlin pilot and completed Windows checklist
+**What changed:** Added `android/`, a Kotlin Android 8+ app using a foreground service, network callback, five-minute fallback checks, an ongoing notification with **Log in now** / **Open** actions, AndroidKeyStore-encrypted credentials, and the same one-login/cooldown/hourly-cap guards as desktop. Built and signed a minified release APK and attached `Konneva-0.2.3-android.apk` to the release, with direct download/install instructions on the website. Updated the website to show the Android card and README/support/device logs. Marked the Windows 11 checklist (install, SmartScreen, tray, keyring, autostart, uninstall, login) complete based on the owner’s hardware run.
+**Why:** The owner asked for an efficient Android version that lives in the background with a small notification-bar widget, and confirmed the Windows checklist is working.
+**Impact:** Android users can sideload the pilot APK; it is not on Google Play and is signed with a local pilot key. The emulator smoke test verified UI, service, Wi-Fi state and notification actions; a real-device portal login is still pending.
+**Follow-ups:** Test the APK on a physical phone, verify reboot/background behavior and uninstall, back up the Android pilot signing key, and publish a proper Play Store build only after signing/release decisions.
+
 ## [2026-12-07] - Direct Omarchy package
 **What changed:** Built `konneva-0.2.3-1-x86_64.pkg.tar.zst` with `makepkg` and attached it to the `v0.2.3` GitHub release, updating `SHA256SUMS.txt` and the release notes. Fixed the PKGBUILD for modern Arch: `libayatana-appindicator` instead of the unavailable `libappindicator-gtk3`, and disabled LTO/debug packaging to avoid the `aws-lc-sys` link failure and debug package. Added a direct Omarchy/Arch card with install/uninstall commands to the website and updated the README/support matrix/device log.
 **Why:** The owner wants Omarchy users to install directly from the release/website without waiting for AUR registration.
