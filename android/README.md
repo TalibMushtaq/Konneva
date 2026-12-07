@@ -33,7 +33,7 @@ Release APK (unsigned until signed):
 app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-The published pilot APK is signed with a local key kept outside this repository.
+The published pilot APK is signed with a local pilot key kept outside this repository. Android 10+ users should set Location to “Allow all the time” for background SSID checks.
 Back up that key before publishing future updates; Android will not install an
 update signed with a different key over an existing install.
 

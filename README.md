@@ -49,6 +49,7 @@ See [`docs/support-matrix.md`](docs/support-matrix.md).
 ## Install
 
 Website: <https://konneva.dartalib.tech>  
+Android APK: <https://github.com/TalibMushtaq/Konneva/releases/download/v0.2.3/Konneva-0.2.3-android.apk>  
 GitHub release: <https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3>
 
 - [`docs/install.md`](docs/install.md)

@@ -91,6 +91,19 @@ On GNOME/KDE the window opens as a normal window; the tray and dashboard still
 work, but always-on-top and exact bottom-right placement are compositor
 decisions.
 
+## Android (pilot APK)
+
+The Android app is sideloaded, not installed from Google Play:
+
+1. Download `Konneva-0.2.3-android.apk` from the website or release.
+2. Allow installs from your browser/file manager when prompted.
+3. Open Konneva and grant notification, location and nearby-Wi-Fi permissions.
+   On Android 10+, set Location to **Allow all the time** for background SSID checks.
+4. Enter the SSID, portal host (default `192.168.150.1`), port, username and password.
+5. Tap **Save**, then **Start**. The ongoing notification has **Log in now** and **Open**.
+
+Requires Android 8+. The APK is signed with a local pilot key, not a Play Store key.
+
 ## Ubuntu LTS
 
 ```bash

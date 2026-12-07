@@ -1,7 +1,10 @@
 package dev.konneva.android
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -60,6 +63,14 @@ class MainActivity : AppCompatActivity() {
         }
         binding.loginNow.setOnClickListener {
             requestPermissionsThenStart(loginNow = true)
+        }
+        binding.appSettings.setOnClickListener {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null),
+                ),
+            )
         }
 
         lifecycleScope.launch {

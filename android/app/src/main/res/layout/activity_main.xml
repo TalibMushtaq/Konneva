@@ -176,6 +176,21 @@
             android:checked="true"
             android:text="Start Konneva after reboot" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="For background SSID checks on Android 10+, set Location to “Allow all the time” in app settings."
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/appSettings"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Open app settings" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
