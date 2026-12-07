@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-07 - Widget pilot
+**What changed:** Bumped the app to `0.2.0` and published the compact-widget build as a new unsigned GitHub pre-release. The release contains the 392×480 taskbar widget, the 980×720 re-themed dashboard, the refreshed icon and the bundled fonts.
+**Why:** The owner needs a downloadable Windows installer to run the pending SmartScreen, tray, keyring, autostart and widget-placement tests on real hardware.
+**Impact:** `v0.2.0` is a testable unsigned pilot, not a signed final release. Windows remains untested until that hardware pass; Ubuntu/Fedora GUI and the second-person install are still pending.
+**Follow-ups:** Record the Windows results in `docs/device-test-log.md`, fix any installer/widget issues, update the AUR package to `0.2.0`, and sign only when funding exists.
+
 ## [2026-12-07] - Compact widget shell and refreshed icon
 **What changed:** Replaced the always-large dashboard window with a frameless, transparent 392×480 widget based on the supplied design: bottom-right placement, draggable header, compact status/action card, tabs for networks/activity/settings, an expand button that resizes into the dashboard, and a hide-to-tray control. Added a tray toggle to the compact window. Re-themed the expanded dashboard to the same navy/teal palette and Bricolage/Instrument Sans typography, with a dotted page surface and compact cards. Bundled the OFL-licensed fonts and refreshed the app icon (K mark, teal connection ring, green online dot) across the Tauri icon set, dashboard brand and widget. Fixed Hyprland expansion: `float` actions use `on` (not the invalid `set`), and the compositor gets absolute size/position through a Lua script instead of relying on Wayland monitor APIs. Added a `konneva://expand` event so tray re-show returns the webview to widget mode. On Hyprland, a session-only window rule floats the widget; `KONNEVA_DISABLE_HYPRLAND_RULE=1` opts out. Expanded docs/install and the README.
 **Why:** The owner asked for a taskbar-adjacent widget instead of a full dashboard as the primary surface, and for the existing app icon to be used and improved.
