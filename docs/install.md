@@ -15,10 +15,10 @@
 3. Run the installer. It is per-user and does **not** require administrator
    rights. The default location is under `%LOCALAPPDATA%`.
 4. If WebView2 is missing, the installer downloads the Microsoft bootstrapper.
-5. SmartScreen: unsigned pilots show “Windows protected your PC”. Only continue
-   for a checksum-matching build you trust. Konneva’s release target is an **OV
-   code-signing certificate**; until it is purchased, a build is an unsigned
-   pilot and the release notes must say so.
+5. SmartScreen: the first Windows distribution is an **unsigned pilot**, so
+   “Windows protected your PC” is expected. Only continue for a
+   checksum-matching build you trust. Do not disable SmartScreen. OV code signing
+   is the replacement path; see [`unsigned-pilot.md`](unsigned-pilot.md).
 6. Start at login is opt-in in Konneva → Settings (or the setup wizard); the
    installer does not add a startup entry by itself.
 

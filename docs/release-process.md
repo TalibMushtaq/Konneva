@@ -23,23 +23,24 @@ Release. Publishing is a manual decision after signing and clean-machine testing
 
 ## Signing
 
-Windows builds use an **OV code-signing certificate** (decision recorded
-2026-12-07). The certificate is not purchased yet. OV requires organization
-identity validation and a hardware token/HSM; confirm the applicant qualifies
-before paying.
+The first Windows distribution is an **unsigned pilot** (decision recorded
+2026-12-07): limited distribution, explicit “UNSIGNED PILOT” labelling,
+SHA-256 checksums, SmartScreen warning documented, replacement by 2027-03-31 or
+when an OV certificate is issued. OV remains the replacement path.
 
-Signing paths:
+See `docs/unsigned-pilot.md` and `packaging/windows/OV-CERTIFICATE.md`.
+
+Signing paths for the replacement:
 
 1. **Hardware token on a dedicated Windows signing machine** — most likely for
    OV. Sign the executable before NSIS bundling, then the installer; verify both.
 2. **CA cloud HSM/CI signing** — use the CA's command/credentials in CI and keep
    the private key out of the repo.
-3. **Temporary unsigned pilot** — clearly labelled, checksum-published, limited
-   distribution, never presented as the final release.
+3. **Temporary unsigned pilot** — must stay labelled and limited; never present
+   it as the final release.
 
-See `packaging/windows/OV-CERTIFICATE.md`. The current workflow's PFX hook only
-applies if the CA provides an exportable PFX; do not claim OV signing if the
-artifact was not signed and verified.
+The current workflow's PFX hook only applies if the CA provides an exportable
+PFX; do not claim OV signing if the artifact was not signed and verified.
 
 Linux packages are not GPG-signed yet; publish SHA-256 checksums and say so.
 

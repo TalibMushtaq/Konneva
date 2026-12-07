@@ -22,7 +22,8 @@ This is the short working decision log. The full rationale lives in the internal
 | 2026-12-06 | **Diagnostics view only in v1; CLI post-v1** | Keeps the IPC surface small |
 | 2026-12-06 | **Android later; share docs, fixtures and conformance scenarios** | No code sharing in v1 |
 | 2026-12-06 | **No auto-updater; a notify-only checker is post-v1** | Smaller attack surface |
-| 2026-12-07 | **Windows signing: OV code-signing certificate** | Chosen over Azure Artifact Signing, EV and an unsigned pilot; certificate not purchased yet | Confirmed |
+| 2026-12-07 | **Windows signing: OV code-signing certificate** | Chosen over Azure Artifact Signing, EV and an unsigned pilot initially; certificate not purchased. **Superseded for the first release by the unsigned pilot; retained as the replacement path.** |
+| 2026-12-07 | **Windows first release: unsigned pilot** | Limited distribution, explicit SmartScreen/HTTP warnings, SHA-256 checksums, no claim of a final signed release; replace by **2027-03-31** or when the OV certificate is issued, whichever comes first |
 | 2026-12-07 | **Automated login is allowed on the college network** | Project owner confirmed it is allowed and already done in practice; no written policy reference or dedicated test account was provided |
 | 2026-12-07 | **Data/usage-limit response is not applicable on the college plan** | Owner confirmed; the portal exposes no data/usage-limit state to capture |
 | 2026-12-07 | **Portal host can follow the current private gateway** | The campus hands out different gateways for the same SSID; `useGateway` keeps the profile working while still requiring the SSID match |
@@ -31,8 +32,9 @@ This is the short working decision log. The full rationale lives in the internal
 
 | Decision | Why it matters | Deadline |
 |---|---|---|
-| OV certificate applicant, CA, budget and lead time | OV requires organization identity validation and a hardware token/HSM; procurement can take days/weeks | Before the first public release |
-| OV private-key handling: hardware token on a signing machine vs. cloud HSM/CI signing | Determines whether the release workflow can sign automatically or needs a manual Windows signing step | Before signing the first installer |
+| OV certificate applicant, CA, budget and lead time | OV requires organization identity validation and a hardware token/HSM; procurement can take days/weeks | Before replacing the unsigned pilot (by 2027-03-31) |
+| OV private-key handling: hardware token on a signing machine vs. cloud HSM/CI signing | Determines whether the release workflow can sign automatically or needs a manual Windows signing step | Before signing the OV replacement |
+| Pilot recipient list and distribution channel | The unsigned pilot must stay limited and clearly labelled; do not present it as the final public release | Before publishing the pilot |
 | Permission to distribute Konneva to other students | Automated login itself is confirmed allowed; redistribution is a separate policy question | Before release |
 | Sophos firmware/template version, if IT can provide it | Helps explain protocol changes over time | Before v1 release |
 

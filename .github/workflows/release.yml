@@ -109,10 +109,16 @@ jobs:
         shell: pwsh
         run: |
           Write-Host "::warning::This artifact is UNSIGNED. Do not publish it as the final release."
+          @"
+          UNSIGNED PILOT - NOT A FINAL RELEASE
+          Verify SHA-256 before running. Expect a SmartScreen warning.
+          Replace by 2027-03-31 or when the OV certificate is issued.
+          See docs/unsigned-pilot.md.
+          "@ | Set-Content target/release/bundle/nsis/UNSIGNED-PILOT.txt
       - uses: actions/upload-artifact@v4
         with:
           name: windows-nsis
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          path: src-tauri/target/release/bundle/nsis/*
           if-no-files-found: error
 
   checksums:

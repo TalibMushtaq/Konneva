@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - First Windows release: unsigned pilot
+**What changed:** Superseded the immediate OV signing decision with an **unsigned pilot** for the first Windows distribution. Added `docs/unsigned-pilot.md` (scope, limited distribution, SmartScreen/checksum rules, replacement date 2027-03-31), updated decisions/install/support/release/packaging docs, and made the release workflow write `UNSIGNED-PILOT.txt` into the NSIS artifact. OV code signing remains the documented replacement path.
+**Why:** The OV certificate is not purchased yet, and presenting an unsigned build as a normal public release would hide the SmartScreen/antivirus risk from students.
+**Impact:** CI builds are pilots, not a final release, until signed; no public release is published. The workflow still does not create a GitHub Release. The pilot must use SHA-256, explicit labelling and a limited tester group, and be withdrawn by 2027-03-31 or when OV signing is ready.
+**Follow-ups:** Confirm the pilot tester list/channel, test SmartScreen on clean Windows 11, and continue OV procurement for the replacement.
+
 ## [2026-12-07] - Choose OV code-signing certificate
 **What changed:** Recorded the Windows signing decision as an **OV code-signing certificate** in `docs/decisions.md`, the todo, README, support matrix, install/release docs and packaging notes. Added `packaging/windows/OV-CERTIFICATE.md` covering applicant/organization validation, hardware-token vs. cloud-HSM signing, executable + installer signing, timestamping, verification and release-note fields.
 **Why:** Other students will install Konneva; an unsigned public release is not acceptable, and the owner chose OV over Azure Artifact Signing, EV and an unsigned pilot.

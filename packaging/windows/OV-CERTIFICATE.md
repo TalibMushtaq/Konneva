@@ -91,7 +91,8 @@ Record:
 
 ## Current status
 
-- [x] Decision: OV certificate
+- [x] Decision: OV certificate as the replacement path
+- [x] First distribution: **unsigned pilot** (see `docs/unsigned-pilot.md`)
 - [ ] Applicant/organization qualification confirmed
 - [ ] CA and budget chosen
 - [ ] Certificate issued
@@ -99,3 +100,4 @@ Record:
 - [ ] `signtool verify /pa` passed for both
 - [ ] SmartScreen result recorded
 - [ ] Workflow switched from unsigned-pilot warning to signed release
+- [ ] Unsigned pilot withdrawn by 2027-03-31 (or sooner)

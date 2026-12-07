@@ -41,11 +41,12 @@ See `docs/support-matrix.md`. Only list combinations actually tested this cycle.
 See `docs/install.md` and `docs/uninstall.md`.
 
 ## Signing
-- Signing status: **OV code-signing certificate** / unsigned pilot.
-- Certificate subject, serial/thumbprint, validity, timestamp authority and
-  `signtool verify /pa` result (both executable and installer).
-- If unsigned: limited distribution, replacement date <date>, do not call this
-  the final public release.
+- Status: **UNSIGNED PILOT** (first distribution) / signed OV replacement.
+- If unsigned: limited distribution, SHA-256 verified, replacement by
+  **2027-03-31**, SmartScreen warning documented. Do not call this the final
+  public release.
+- If OV: certificate subject, serial/thumbprint, validity, timestamp authority
+  and `signtool verify /pa` result for both executable and installer.
 
 ## Rollback
 Keep the previous version's artifacts and checksums available. v1 has no

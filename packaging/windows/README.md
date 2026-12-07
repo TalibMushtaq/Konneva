@@ -1,8 +1,10 @@
 # Windows packaging
 
-**Status: Phase 7 prep.** NSIS per-user configuration and a signing-ready CI
-workflow exist. No physical Windows install/SmartScreen test has run, and no
-certificate is configured yet.
+**Status: the first Windows distribution is an unsigned pilot; OV code signing
+remains the replacement path.** The certificate is not purchased. This is a
+deliberate, limited pilot: labelled artifacts, SHA-256 checksums, SmartScreen
+expectations and a replacement date of 2027-03-31. No public signed release has
+been published.
 
 ## Target
 
