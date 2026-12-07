@@ -56,6 +56,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.versionLine.text = "v${BuildConfig.VERSION_NAME}"
         settingsStore = SettingsStore(this)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -136,6 +137,7 @@ class MainActivity : AppCompatActivity() {
         binding.username.setText(settings.username)
         binding.useGateway.isChecked = settings.useGateway
         binding.startOnBoot.isChecked = settings.startOnBoot
+        binding.sharePresence.isChecked = settings.sharePresence
         binding.password.setText("")
         binding.passwordLayout.hint = if (settingsStore.hasPassword()) {
             "Saved password — leave blank to keep"
@@ -206,6 +208,7 @@ class MainActivity : AppCompatActivity() {
             useGateway = binding.useGateway.isChecked,
             monitoring = settingsStore.load().monitoring,
             startOnBoot = binding.startOnBoot.isChecked,
+            sharePresence = binding.sharePresence.isChecked,
         )
         settingsStore.save(settings, newPassword.takeIf { it.isNotBlank() })
         binding.password.setText("")

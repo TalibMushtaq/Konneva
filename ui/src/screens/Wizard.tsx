@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
+import { ssidMatches } from "../lib/ssid";
 import type { Profile, ProviderInfo, Status, WifiNetwork } from "../types";
 import { Banner, Button, Field, Section } from "../components/ui";
 
@@ -81,7 +82,7 @@ export function Wizard({
         setSsid(current.ssid);
         setName(`${current.ssid} login`);
         setConnectionChecked(true);
-      } else if (current && current.ssid === ssid.trim()) {
+      } else if (current && ssidMatches(ssid.trim(), current.ssid)) {
         setConnectionChecked(true);
       }
     } catch (reason) {
@@ -126,7 +127,9 @@ export function Wizard({
 
       const target = ssid.trim();
       const current = found.find((network) => network.connected);
-      const connected = latest.ssid === target || current?.ssid === target;
+      const connected =
+        (latest.ssid !== null && latest.ssid !== undefined && ssidMatches(target, latest.ssid)) ||
+        (current !== undefined && ssidMatches(target, current.ssid));
       if (!connected) {
         setConnectionChecked(false);
         throw new Error(
@@ -344,7 +347,7 @@ export function Wizard({
             <div className="grid-2">
               <Field
                 label="Wi-Fi SSID"
-                help="Exact name; matching is case-sensitive. The computer must be connected to it."
+                help="Band variants such as “5G” or “(T)” match automatically. The computer must be connected to it."
               >
                 <input
                   value={ssid}

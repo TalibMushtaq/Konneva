@@ -7,7 +7,8 @@ service with an ongoing notification.
 - Min SDK: Android 8 (26)
 - Target/compile SDK: 36
 - Package: `dev.konneva.android`
-- Version: `0.2.3`
+- Version: `1.0.0`
+- Author: Talib Mushtaq
 
 ## Build
 
@@ -42,7 +43,7 @@ update signed with a different key over an existing install.
 With a connected phone:
 
 ```bash
-adb install -r app/build/outputs/apk/release/Konneva-0.2.3-android.apk
+adb install -r app/build/outputs/apk/release/Konneva-1.0.0-android.apk
 ```
 
 Or transfer the APK, allow installs from the browser/file manager, and open it.
@@ -81,5 +82,10 @@ that happens, exempt Konneva from battery optimization in system settings.
 - The password is encrypted with AndroidKeyStore AES/GCM and stored in private
   SharedPreferences.
 - The app never logs the password or cookies.
+- The optional presence heartbeat sends a random install ID, platform and version to
+  `https://konneva.vercel.app/api/presence`; it never includes the SSID, portal or
+  credentials and can be disabled in Settings.
+- SSID matching accepts band variants such as “Alvas WiFi 5G (T)” and updates the
+  saved name automatically on the next check.
 - It does not join Wi-Fi networks itself; join the network in Android settings.
 - This is a sideloaded pilot, not a Play Store release.

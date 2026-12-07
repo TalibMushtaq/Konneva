@@ -26,9 +26,11 @@ use url::{Host, Url};
 
 #[cfg(target_os = "linux")]
 pub mod nm_dbus;
+pub mod presence;
 pub mod probe;
 #[cfg(target_os = "linux")]
 pub use nm_dbus::NetworkManagerDbusMonitor;
+pub use presence::send_presence;
 pub use probe::{
     ProbeClient, ProbeConfig, ProbeEndpoint, ProbeError, ProbeReport, default_endpoints,
 };

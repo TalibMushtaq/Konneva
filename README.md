@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 7 — the first Windows distribution is an unsigned pilot, published as a GitHub pre-release at https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3 and on the website https://konneva.dartalib.tech with SHA-256 checksums. Signing is deferred because there is no budget; review by 2027-03-31. The `.deb`/`.rpm` install in Ubuntu/Fedora containers, but GUI/tray/login are not tested; Windows 11 is verified on the owner’s machine: install, SmartScreen, tray, keyring, autostart and uninstall all work. Linux desktop testing and the AUR submission are paused for now.** Live login/recovery, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy. The compact widget and expanded dashboard are verified at 125% scale; a manual screen-reader pass remains. The `0.2.3` pilot adds a Windows Wi-Fi monitor and a guided Wi-Fi scan/setup flow. The Omarchy/Arch package is published as a direct release asset; other Linux desktop testing and AUR submission are paused for now. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match.
+**Status: v1.0.0 (2026-12-08).** Windows 11, Omarchy/Arch and Android are available from <https://konneva.dartalib.tech> and the [v1.0.0 release](https://github.com/TalibMushtaq/Konneva/releases/tag/v1.0.0). The Windows installer is still **unsigned** (SmartScreen warns); signing is deferred because there is no budget. Android is a sideloaded pilot with a foreground service and notification. Windows 11 is verified on the owner’s machine for install, SmartScreen, tray, keyring, autostart, uninstall and login; Omarchy is verified for install, launch and live login. Ubuntu/Fedora desktop testing and the AUR submission remain paused. The v1 website adds per-OS install guides, a live anonymous active/device count, and Android status/settings screens. Live login, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy; a manual screen-reader pass and a physical Android portal login remain pending. Campus SSIDs with band suffixes (for example “Alvas WiFi” and “Alvas WiFi 5G (T)”) now match and update automatically.
 
 ## What v1 will do
 
@@ -24,7 +24,7 @@ Konneva is a small, always-resident desktop app that keeps you signed in to capt
 
 - Bypass the firewall, keep a session alive artificially, or circumvent portal timeouts.
 - Send credentials to any network other than the matched profile.
-- Store credentials in plaintext, telemetry or a cloud account.
+- Store credentials in plaintext, send them to a cloud account, or include them in anonymous counts.
 - Load dynamic third-party provider code or auto-update itself. A notify-only
   version check links to GitHub releases; it does not download or install.
 - Render portal HTML inside the app.
@@ -49,8 +49,8 @@ See [`docs/support-matrix.md`](docs/support-matrix.md).
 ## Install
 
 Website: <https://konneva.dartalib.tech>  
-Android APK: <https://github.com/TalibMushtaq/Konneva/releases/download/v0.2.3/Konneva-0.2.3-android.apk>  
-GitHub release: <https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3>
+Android APK: <https://github.com/TalibMushtaq/Konneva/releases/download/v1.0.0/Konneva-1.0.0-android.apk>  
+GitHub release: <https://github.com/TalibMushtaq/Konneva/releases/tag/v1.0.0>
 
 - [`docs/install.md`](docs/install.md)
 - [`docs/uninstall.md`](docs/uninstall.md)
@@ -153,7 +153,7 @@ cd src-tauri && cargo run -- --autostart
 
 The shell owns one supervisor task: it runs the reducer, starts the Wi-Fi monitor, probes, logs in through the guarded client, schedules timers, and updates the tray/UI from one shared status snapshot. IPC commands cover status, monitoring, login, credentials (write-only password), profiles, providers, settings, logs, keyring retry and quit. Logs are redacted and size-rotated; autostart lives in [`docs/autostart.md`](docs/autostart.md).
 
-The only non-portal network request is a best-effort, notify-only update check against a small version manifest on GitHub. It sends no credentials, username, SSID or telemetry, and it only offers a link to the release page; it never downloads or installs anything.
+The only non-portal network requests are a best-effort, notify-only update check against a small version manifest on GitHub and an optional anonymous presence heartbeat used for the public “active now” count. The heartbeat sends only a random install ID, platform and version; it never sends credentials, username, SSID or portal data, and it can be disabled in Settings. The update check only offers a link to the release page; it never downloads or installs anything.
 
 The Linux Wi-Fi backend uses `nmcli` for an event stream plus a 15-second poll fallback. A direct NetworkManager D-Bus backend is also available behind the same `WifiMonitor` trait. The monitor returns SSID, IPv4, gateway, interface, default-route and VPN state. Probes are credential-free and bound to the Wi-Fi IPv4; they contact third-party connectivity endpoints, which is documented in [`docs/network.md`](docs/network.md). A source-address TCP preflight checks the portal path before credentials, and an active VPN or failed preflight stops the flow with a setup message instead of bypassing it.
 

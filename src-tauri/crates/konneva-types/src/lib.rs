@@ -311,7 +311,70 @@ fn default_true() -> bool {
 
 impl Profile {
     pub fn matches_ssid(&self, ssid: &str) -> bool {
-        self.enabled && self.ssid == ssid
+        self.enabled && ssid_matches(&self.ssid, ssid)
+    }
+}
+
+/// Campus networks frequently expose the same AP under band-suffixed names
+/// ("Alvas WiFi", "Alvas WiFi 5G (T)"). Match the base name so users do not
+/// have to edit the profile after every reconnect, while still refusing a
+/// genuinely different SSID.
+pub fn ssid_matches(configured: &str, current: &str) -> bool {
+    if configured.trim().eq_ignore_ascii_case(current.trim()) {
+        return true;
+    }
+
+    let expected = ssid_base(configured);
+    let actual = ssid_base(current);
+    !expected.is_empty() && expected == actual && expected.len() >= 4
+}
+
+fn ssid_base(value: &str) -> String {
+    let mut text = value.trim().to_lowercase();
+    if let Some(start) = text.rfind('(')
+        && text.ends_with(')')
+    {
+        text.truncate(start);
+    }
+    text = text
+        .replace("2.4 ghz", "2.4g")
+        .replace("5 ghz", "5g")
+        .replace("2.4ghz", "2.4g")
+        .replace("5ghz", "5g");
+
+    let mut tokens: Vec<&str> = text
+        .split(|character: char| !character.is_alphanumeric() && character != '.')
+        .filter(|token| !token.is_empty())
+        .collect();
+
+    // Only strip trailing band markers. Interior words are left intact so
+    // "Cafe 5" and "Cafe" are not treated as the same network.
+    while tokens
+        .last()
+        .is_some_and(|token| matches!(*token, "5g" | "2g" | "2.4g" | "ghz"))
+    {
+        tokens.pop();
+    }
+
+    tokens.join(" ")
+}
+
+#[cfg(test)]
+mod ssid_tests {
+    use super::ssid_matches;
+
+    #[test]
+    fn band_suffixes_match_the_base_network() {
+        assert!(ssid_matches("Alvas WiFi", "Alvas WiFi 5G (T)"));
+        assert!(ssid_matches("Alvas WiFi", "Alvas WiFi 2.4G"));
+        assert!(ssid_matches("Alvas WiFi", "Alvas WiFi 5 GHz"));
+        assert!(ssid_matches("alvas wifi", "ALVAS WIFI"));
+    }
+
+    #[test]
+    fn different_networks_do_not_match() {
+        assert!(!ssid_matches("Alvas WiFi", "Alvas Guest"));
+        assert!(!ssid_matches("Cafe", "Cafe 5"));
     }
 }
 

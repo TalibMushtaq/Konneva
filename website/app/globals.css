@@ -179,6 +179,39 @@ h3 {
   line-height: 1.6;
 }
 
+.live-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.live-stats strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.live-stats-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent);
+}
+
+.live-stats-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--line);
+}
+
 .fine {
   margin: 14px 0 0;
   color: var(--muted);

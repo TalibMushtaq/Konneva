@@ -1,6 +1,6 @@
 export const GITHUB_REPO = "TalibMushtaq/Konneva";
 export const GITHUB_URL = `https://github.com/${GITHUB_REPO}`;
-export const FALLBACK_VERSION = "0.2.3";
+export const FALLBACK_VERSION = "1.0.0";
 
 const RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=30`;
 const UPDATE_MANIFEST = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/update.json`;

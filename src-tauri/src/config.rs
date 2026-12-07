@@ -18,6 +18,12 @@ use std::os::unix::fs::PermissionsExt;
 pub const CONFIG_VERSION: u32 = 2;
 pub const MIN_RECHECK_SECONDS: u64 = 30;
 
+/// 128 random bits, hex-encoded. This is an installation counter, not an
+/// identity: it is never derived from hardware, accounts or the network.
+pub fn generate_install_id() -> String {
+    format!("{:016x}{:016x}", fastrand::u64(..), fastrand::u64(..))
+}
+
 fn ensure_private_dir(path: &Path) -> io::Result<()> {
     fs::create_dir_all(path)?;
     #[cfg(unix)]
@@ -41,6 +47,8 @@ pub struct Settings {
     pub redact_ssid: bool,
     pub recheck_seconds: u64,
     pub probe_endpoints: Vec<String>,
+    /// Anonymous presence is on by default and can be disabled in Settings.
+    pub share_presence: bool,
 }
 
 impl Default for Settings {
@@ -52,6 +60,7 @@ impl Default for Settings {
             log_level: "info".to_string(),
             redact_ssid: false,
             recheck_seconds: 300,
+            share_presence: true,
             probe_endpoints: vec![
                 "https://connectivitycheck.gstatic.com/generate_204".to_string(),
                 "http://detectportal.firefox.com/success.txt".to_string(),
@@ -67,6 +76,9 @@ pub struct AppConfig {
     pub version: u32,
     pub profiles: Vec<Profile>,
     pub settings: Settings,
+    /// Random, non-secret identifier used only for anonymous user counts.
+    #[serde(default)]
+    pub install_id: String,
 }
 
 impl Default for AppConfig {
@@ -75,6 +87,7 @@ impl Default for AppConfig {
             version: CONFIG_VERSION,
             profiles: Vec::new(),
             settings: Settings::default(),
+            install_id: String::new(),
         }
     }
 }
@@ -332,6 +345,7 @@ mod tests {
                 recheck_seconds: 60,
                 ..Settings::default()
             },
+            install_id: String::new(),
         };
         store.save(&config).expect("save legacy config");
 

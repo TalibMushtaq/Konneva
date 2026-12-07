@@ -28,17 +28,15 @@ labelled pilot lets a small group test the app while the certificate is procured
 
 ## Distribution channel
 
-- **Channel:** GitHub **pre-release** `v0.2.3`, shared by direct link; no public
-  announcement.
+- **Channel:** GitHub **release** `v1.0.0` with an unsigned Windows installer.
 - **Initial testers:** project owner and classmates who receive the link
   directly. Do not repost the installer to group chats or the wider student
   body.
 - **Artifacts:** NSIS `.exe` (unsigned), `.deb`, `.rpm`, `SHA256SUMS.txt`,
   `UNSIGNED-PILOT.txt`.
 - **Website:** <https://konneva.dartalib.tech>
-- **Release URL:** <https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3>
-- **Status:** `v0.2.3` published 2026-12-07 as a pre-release (`v0.2.2` remains available for rollback). Windows install/SmartScreen
-  and Linux GUI/tray/login still need tester reports.
+- **Release URL:** <https://github.com/TalibMushtaq/Konneva/releases/tag/v1.0.0>
+- **Status:** `v1.0.0` published 2026-12-08. The Windows installer remains unsigned; v1.0.0 stays available for rollback. Linux GUI/tray/login still need wider tester reports.
 
 ## Tester checklist
 

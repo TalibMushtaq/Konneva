@@ -46,6 +46,8 @@ class KonnevaService : Service() {
     private var manualRequest = false
     private var lastSsid: String? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var lastPresenceMs = 0L
+    private var presenceActive = false
 
     override fun onCreate() {
         super.onCreate()
@@ -92,6 +94,9 @@ class KonnevaService : Service() {
     }
 
     override fun onDestroy() {
+        if (presenceActive) {
+            PresenceReporter.report(settingsStore.installId(), BuildConfig.VERSION_NAME, false)
+        }
         networkCallback?.let {
             runCatching {
                 getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it)
@@ -115,7 +120,7 @@ class KonnevaService : Service() {
         val manual = manualRequest
         manualRequest = false
         val now = System.currentTimeMillis()
-        val settings = settingsStore.load()
+        var settings = settingsStore.load()
         val network = networkReader.read()
 
         // Network callbacks fire for signal/capability changes too. Avoid a
@@ -161,9 +166,15 @@ class KonnevaService : Service() {
                         )
                         return
                     }
-                    if (ssid != settings.ssid) {
+                    if (!ssidMatches(settings.ssid, ssid)) {
                         publish("Different network", "Connected to $ssid, not ${settings.ssid}.", Tone.WARN)
                         return
+                    }
+                    if (ssid != settings.ssid) {
+                        // Keep the saved profile on the current band variant so the
+                        // next check and the UI show the network actually in use.
+                        settingsStore.save(settings.copy(ssid = ssid), null)
+                        settings = settingsStore.load()
                     }
                 }
 
@@ -177,6 +188,7 @@ class KonnevaService : Service() {
                 when (val probe = portalClient.probe(snapshot, host, settings.portalPort)) {
                     ProbeResult.Internet -> {
                         publish("Connected", "Internet is working on ${ssid ?: "Wi-Fi"}.", Tone.OK)
+                        reportPresence(true)
                     }
                     ProbeResult.Portal -> attemptLogin(settings, snapshot, host, manual)
                     ProbeResult.NoInternet -> {
@@ -186,6 +198,44 @@ class KonnevaService : Service() {
                 }
             }
         }
+    }
+
+    private fun reportPresence(active: Boolean) {
+        val settings = settingsStore.load()
+        if (!settings.sharePresence) {
+            if (presenceActive) {
+                presenceActive = false
+                PresenceReporter.report(settingsStore.installId(), BuildConfig.VERSION_NAME, false)
+            }
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (active && now - lastPresenceMs < PRESENCE_INTERVAL_MS) return
+        lastPresenceMs = now
+        presenceActive = active
+        PresenceReporter.report(settingsStore.installId(), BuildConfig.VERSION_NAME, active)
+    }
+
+    private fun ssidMatches(configured: String, current: String): Boolean {
+        if (configured.trim().equals(current.trim(), ignoreCase = true)) return true
+        val expected = ssidBase(configured)
+        val actual = ssidBase(current)
+        return expected.isNotEmpty() && expected == actual && expected.length >= 4
+    }
+
+    private fun ssidBase(value: String): String {
+        var text = value.trim().lowercase()
+        text = text.replace(Regex("\\([^)]*\\)\\s*$"), "")
+        text = text
+            .replace("2.4 ghz", "2.4g")
+            .replace("5 ghz", "5g")
+            .replace("2.4ghz", "2.4g")
+            .replace("5ghz", "5g")
+        val tokens = Regex("[a-z0-9.]+").findAll(text).map { it.value }.toMutableList()
+        while (tokens.lastOrNull() in setOf("5g", "2g", "2.4g", "ghz")) {
+            tokens.removeAt(tokens.size - 1)
+        }
+        return tokens.joinToString(" ")
     }
 
     private suspend fun attemptLogin(
@@ -228,6 +278,7 @@ class KonnevaService : Service() {
                 LoginResult.Success, LoginResult.AlreadyAuthenticated -> {
                     autoPaused = false
                     publish("Connected", "Portal login succeeded.", Tone.OK)
+                    reportPresence(true)
                 }
                 LoginResult.InvalidCredentials -> {
                     autoPaused = true
@@ -329,6 +380,7 @@ class KonnevaService : Service() {
         private const val AUTO_LOGIN_COOLDOWN_MS = 60_000L
         private const val AUTO_LOGIN_WINDOW_MS = 3_600_000L
         private const val AUTO_LOGIN_MAX = 3
+        private const val PRESENCE_INTERVAL_MS = 300_000L
 
         fun start(context: Context, action: String? = null) {
             val intent = Intent(context, KonnevaService::class.java)

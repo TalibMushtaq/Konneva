@@ -526,6 +526,16 @@ a {
   font-weight: 700;
 }
 
+.about-block {
+  display: grid;
+  gap: 2px;
+}
+
+.about-block strong {
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+
 .settings-save-bar {
   position: sticky;
   bottom: 0;

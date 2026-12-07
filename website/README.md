@@ -42,8 +42,20 @@ and `/android` for the full install steps. The Windows `.exe`, Omarchy/Arch
 `.pkg.tar.zst` and Android `.apk` are selected from the release assets. Other
 Linux desktop support is paused, so no `.deb`/`.rpm` cards are shown.
 
-No backend, API route, database or environment variable is required. The only
-network calls are made directly by the visitor's browser to GitHub.
+The only backend routes are the optional live-count endpoints:
+
+- `GET /api/stats` returns the public active/device counts.
+- `POST /api/presence` records one anonymous heartbeat.
+
+Both read an Upstash-compatible Redis store from `KV_REST_API_URL` and
+`KV_REST_API_TOKEN` (or the direct `UPSTASH_REDIS_REST_URL` /
+`UPSTASH_REDIS_REST_TOKEN` names). Add the free Upstash Redis integration in the
+Vercel project and redeploy. Without it, both routes return `configured: false`
+and the counter simply stays hidden; downloads and guides are unaffected.
+
+The heartbeat contains only a random install ID, platform and version. The server
+hashes the ID before storing it and never stores IP addresses; the raw install ID
+is not retained. `KONNEVA_STATS_PEPPER` is optional but recommended.
 
 ## Deploy on Vercel
 

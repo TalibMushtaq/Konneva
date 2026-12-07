@@ -29,7 +29,7 @@ a final signed v1.0 release.
 | No plaintext credentials in config/logs | Config contains profiles/settings only; grep for password/token/cookie/secret fields is clean; live log grep for the real username/password is clean |
 | App-data permissions | `~/.config/konneva` and logs directory `0700`; `config.json` and `konneva.log` `0600` on Linux |
 | Real OS keyring in release build | `keyring-core` + `zbus-secret-service-keyring-store`/`windows-native-keyring-store`; no mock/plaintext store |
-| No auto-update / telemetry | No updater crate/plugin, no analytics/Sentry; release artifacts are manual |
+| No auto-update / credential telemetry | No updater crate/plugin, no analytics/Sentry; only the optional anonymous presence heartbeat, which sends no credentials/SSID |
 | Minimal plugins | No shell/fs/http Tauri plugins; only `tauri-plugin-single-instance`. On Hyprland the Linux build calls fixed-argument `hyprctl eval` only to float/place the widget; opt out with `KONNEVA_DISABLE_HYPRLAND_RULE=1` |
 | Capabilities | `core:event:default` plus `core:window:allow-start-dragging` for the frameless widget; custom IPC commands registered explicitly |
 | CSP | `default-src 'self'`, IPC connect only, no remote scripts, no `eval` |
@@ -66,7 +66,7 @@ a final signed v1.0 release.
 | Automated tests/builds | PASS |
 | No secrets in repo/logs | PASS |
 | Explicit keyring stores | PASS |
-| No auto-update/telemetry/dynamic plugins | PASS |
+| No auto-update/credential telemetry/dynamic plugins | PASS |
 | CSP/capabilities minimal | PASS |
 | Unsigned pilot labelled + checksums | PASS |
 | Signed installer verified | N/A / deferred (pilot) |

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use konneva_net::{
     GuardedClientConfig, GuardedHttpClient, MonitorHandle, ProbeClient, ProbeConfig, ProbeEndpoint,
-    WifiMonitor, WifiMonitorEvent, preflight_tcp_from,
+    WifiMonitor, WifiMonitorEvent, preflight_tcp_from, send_presence,
 };
 use konneva_provider_api::{LoginContext, PortalHttp};
 use konneva_state::{
@@ -22,7 +22,7 @@ use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use url::Url;
 
-use crate::config::AppConfig;
+use crate::config::{AppConfig, ConfigStore};
 use crate::registry::ProviderRegistry;
 use crate::status::{StatusSnapshot, now_ms};
 
@@ -64,6 +64,71 @@ const AUTO_LOGIN_COOLDOWN: Duration = Duration::from_secs(60);
 const AUTO_LOGIN_WINDOW: Duration = Duration::from_secs(3600);
 const AUTO_LOGIN_MAX: usize = 3;
 const AUTO_LOGIN_JITTER_MS: u64 = 30_000;
+const PRESENCE_INTERVAL: Duration = Duration::from_secs(300);
+
+/// Best-effort anonymous presence. It only runs while the app is connected,
+/// never sends credentials/SSIDs, and ignores every network failure.
+#[derive(Default)]
+struct PresenceReporter {
+    last_sent: Option<Instant>,
+    active: bool,
+}
+
+impl PresenceReporter {
+    fn update(&mut self, install_id: &str, enabled: bool, connected: bool) {
+        if !enabled {
+            if self.active {
+                self.notify(install_id, false);
+            }
+            return;
+        }
+
+        if !connected {
+            if self.active {
+                self.notify(install_id, false);
+            }
+            return;
+        }
+
+        if self
+            .last_sent
+            .is_some_and(|last| last.elapsed() < PRESENCE_INTERVAL)
+        {
+            return;
+        }
+
+        self.last_sent = Some(Instant::now());
+        self.active = true;
+        self.send(install_id.to_string(), true);
+    }
+
+    fn stop(&mut self, install_id: &str) {
+        if self.active {
+            self.notify(install_id, false);
+        }
+    }
+
+    fn notify(&mut self, install_id: &str, active: bool) {
+        self.last_sent = None;
+        self.active = false;
+        self.send(install_id.to_string(), active);
+    }
+
+    fn send(&self, install_id: String, active: bool) {
+        if install_id.is_empty() {
+            return;
+        }
+        tokio::spawn(async move {
+            let _ = send_presence(
+                &install_id,
+                std::env::consts::OS,
+                env!("CARGO_PKG_VERSION"),
+                active,
+            )
+            .await;
+        });
+    }
+}
 
 /// Fleet-safety guard for automatic logins.
 ///
@@ -117,6 +182,7 @@ impl LoginLimiter {
 pub struct Supervisor {
     state: StateMachine,
     config: Arc<tokio::sync::RwLock<AppConfig>>,
+    config_store: ConfigStore,
     registry: Arc<ProviderRegistry>,
     vault: Arc<dyn CredentialVault>,
     monitor: Arc<dyn WifiMonitor>,
@@ -134,10 +200,12 @@ pub struct Supervisor {
     probe_label: Option<String>,
     last_login_ms: Option<u64>,
     last_state: String,
+    presence: PresenceReporter,
 }
 
 pub fn spawn(
     config: Arc<tokio::sync::RwLock<AppConfig>>,
+    config_store: ConfigStore,
     registry: Arc<ProviderRegistry>,
     vault: Arc<dyn CredentialVault>,
     monitor: Arc<dyn WifiMonitor>,
@@ -156,6 +224,7 @@ pub fn spawn(
     let supervisor = Supervisor {
         state,
         config,
+        config_store,
         registry,
         vault,
         monitor,
@@ -173,6 +242,7 @@ pub fn spawn(
         probe_label: None,
         last_login_ms: None,
         last_state: "Stopped".to_string(),
+        presence: PresenceReporter::default(),
     };
 
     let join = tokio::spawn(supervisor.run(events_rx, shutdown_rx));
@@ -281,6 +351,34 @@ impl Supervisor {
                 }
                 Effect::RequestCredentials { .. } => {
                     self.set_message(SafeMsg::new("Credentials are required"));
+                }
+                Effect::AdoptSsid { profile_id, ssid } => {
+                    let config = self.config.clone();
+                    let store = self.config_store.clone();
+                    tokio::spawn(async move {
+                        let mut config = config.write().await;
+                        let Some(profile) = config
+                            .profiles
+                            .iter_mut()
+                            .find(|profile| profile.id == profile_id)
+                        else {
+                            return;
+                        };
+                        if profile.ssid == ssid {
+                            return;
+                        }
+                        profile.ssid = ssid.clone();
+                        match store.save(&config) {
+                            Ok(()) => tracing::info!(
+                                target: "konneva",
+                                "adopted campus SSID variant for profile {profile_id}"
+                            ),
+                            Err(error) => tracing::warn!(
+                                target: "konneva",
+                                "could not persist the campus SSID variant: {error}"
+                            ),
+                        }
+                    });
                 }
             }
         }
@@ -560,6 +658,7 @@ impl Supervisor {
             next.probe = self.probe_label.clone();
         }
 
+        let connected = matches!(self.state.state(), AppState::Connected { .. });
         if let Ok(mut status) = self.status.write() {
             // Preserve the next-check timestamp set by the timer effects.
             next.next_check_ms = status.next_check_ms;
@@ -574,6 +673,14 @@ impl Supervisor {
             }
             *status = next;
         }
+
+        let (install_id, share_presence) = self
+            .config
+            .try_read()
+            .map(|config| (config.install_id.clone(), config.settings.share_presence))
+            .unwrap_or_default();
+        self.presence.update(&install_id, share_presence, connected);
+
         let _ = self.updates.send(SupervisorUpdate::Status);
     }
 
@@ -610,6 +717,8 @@ impl Supervisor {
         if let Some(handle) = self.monitor_handle.take() {
             handle.stop().await;
         }
+        let install_id = self.config.read().await.install_id.clone();
+        self.presence.stop(&install_id);
         if let Ok(mut status) = self.status.write() {
             status.state = "Stopped".to_string();
             status.tray_state = "stopped".to_string();
@@ -837,8 +946,12 @@ mod tests {
         let config = Arc::new(tokio::sync::RwLock::new(AppConfig::default()));
         let status = Arc::new(std::sync::RwLock::new(StatusSnapshot::default()));
         let (updates, _updates_rx) = mpsc::unbounded_channel();
+        let config_store = ConfigStore::new(
+            std::env::temp_dir().join(format!("konneva-supervisor-{}.json", std::process::id())),
+        );
         let handle = spawn(
             config,
+            config_store,
             Arc::new(ProviderRegistry::default()),
             Arc::new(FakeVault),
             Arc::new(FailingMonitor),

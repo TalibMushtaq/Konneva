@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Konneva</string>
     <string name="subtitle">Sophos captive portal</string>
+    <string name="app_version">v1.0.0</string>
+    <string name="app_author">by Talib Mushtaq</string>
     <string name="status_starting">Starting…</string>
     <string name="notification_channel">Wi-Fi monitoring</string>
     <string name="notification_channel_desc">Ongoing Konneva status and login action</string>

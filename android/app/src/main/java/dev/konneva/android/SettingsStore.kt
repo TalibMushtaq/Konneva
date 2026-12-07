@@ -18,6 +18,7 @@ data class KonnevaSettings(
     val useGateway: Boolean = true,
     val monitoring: Boolean = false,
     val startOnBoot: Boolean = true,
+    val sharePresence: Boolean = true,
 )
 
 /**
@@ -36,6 +37,7 @@ class SettingsStore(context: Context) {
         useGateway = prefs.getBoolean("use_gateway", true),
         monitoring = prefs.getBoolean("monitoring", false),
         startOnBoot = prefs.getBoolean("start_on_boot", true),
+        sharePresence = prefs.getBoolean("share_presence", true),
     )
 
     fun save(settings: KonnevaSettings, newPassword: String? = null) {
@@ -46,6 +48,7 @@ class SettingsStore(context: Context) {
             .putString("username", settings.username.trim())
             .putBoolean("use_gateway", settings.useGateway)
             .putBoolean("start_on_boot", settings.startOnBoot)
+            .putBoolean("share_presence", settings.sharePresence)
             .apply()
 
         if (!newPassword.isNullOrEmpty()) {
@@ -55,6 +58,14 @@ class SettingsStore(context: Context) {
 
     fun setMonitoring(enabled: Boolean) {
         prefs.edit().putBoolean("monitoring", enabled).apply()
+    }
+
+    /** Random installation counter; never derived from hardware or accounts. */
+    fun installId(): String {
+        prefs.getString("install_id", null)?.takeIf { it.isNotBlank() }?.let { return it }
+        val generated = java.util.UUID.randomUUID().toString().replace("-", "")
+        prefs.edit().putString("install_id", generated).apply()
+        return generated
     }
 
     fun password(): String? = passwordStore.load()

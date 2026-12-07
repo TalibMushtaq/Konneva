@@ -165,7 +165,10 @@ export function Networks({
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               />
             </Field>
-            <Field label="SSID" help="Exact SSID; matching is case-sensitive.">
+            <Field
+              label="SSID"
+              help="Band variants such as “5G” or “(T)” match automatically."
+            >
               <input
                 value={draft.ssid}
                 onChange={(event) => setDraft({ ...draft, ssid: event.target.value })}

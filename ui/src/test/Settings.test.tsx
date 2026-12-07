@@ -20,6 +20,7 @@ const settings = {
   redactSsid: false,
   recheckSeconds: 60,
   probeEndpoints: ["https://a.example/204", "https://b.example/ok"],
+  sharePresence: true,
 };
 
 describe("Settings", () => {

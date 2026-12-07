@@ -141,6 +141,7 @@ pub enum Effect {
     Log { level: LogLevel, message: SafeMsg },
     RequestCredentials { profile_id: String },
     RequestSetup { reason: SetupReason },
+    AdoptSsid { profile_id: String, ssid: String },
 }
 
 #[derive(Debug)]
@@ -367,7 +368,7 @@ impl StateMachine {
 
                 match self.profile_for_snapshot(&snapshot) {
                     Ok(Some(matched)) => {
-                        let profile = matched.profile;
+                        let mut profile = matched.profile;
                         let changed = self
                             .active_profile
                             .as_ref()
@@ -380,11 +381,27 @@ impl StateMachine {
                             self.attempt = 0;
                         }
 
+                        let mut effects = vec![Effect::CancelInFlight, Effect::CancelRetry];
+                        if let Some(ssid) = matched.adopt_ssid {
+                            // Keep the stored profile on the current band variant so
+                            // the status view and the next check agree.
+                            if let Some(stored) = self
+                                .profiles
+                                .iter_mut()
+                                .find(|stored| stored.id == profile.id)
+                            {
+                                stored.ssid = ssid.clone();
+                            }
+                            profile.ssid = ssid.clone();
+                            effects.push(Effect::AdoptSsid {
+                                profile_id: profile.id.clone(),
+                                ssid,
+                            });
+                        }
                         self.active_profile = Some(profile.clone());
                         self.probe_in_flight = false;
                         self.login_in_flight = false;
 
-                        let mut effects = vec![Effect::CancelInFlight, Effect::CancelRetry];
                         if matched.gateway_only {
                             effects.push(Effect::Log {
                                 level: LogLevel::Warn,
@@ -859,6 +876,7 @@ impl StateMachine {
                 }
 
                 Ok(Some(ProfileMatch {
+                    adopt_ssid: (profile.ssid != ssid).then(|| ssid.to_string()),
                     profile,
                     gateway_only: false,
                 }))
@@ -888,6 +906,7 @@ impl StateMachine {
                 Ok(Some(ProfileMatch {
                     profile,
                     gateway_only: true,
+                    adopt_ssid: None,
                 }))
             }
         }
@@ -958,6 +977,7 @@ impl StateMachine {
 struct ProfileMatch {
     profile: Profile,
     gateway_only: bool,
+    adopt_ssid: Option<String>,
 }
 
 fn profile_portal_host(profile: &Profile) -> Option<Ipv4Addr> {

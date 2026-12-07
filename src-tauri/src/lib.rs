@@ -101,7 +101,13 @@ fn setup(
     let data_dir = app.path().local_data_dir()?.join("konneva");
     let config_store = ConfigStore::new(config_dir.join("config.json"));
     let loaded = config_store.load();
-    let config = loaded.config;
+    let mut config = loaded.config;
+    if config.install_id.trim().is_empty() {
+        config.install_id = crate::config::generate_install_id();
+        if let Err(error) = config_store.save(&config) {
+            tracing::warn!(target: "konneva", "could not save the install ID: {error}");
+        }
+    }
 
     let log_path = data_dir.join("logs").join("konneva.log");
     let _ = logging::init(&log_path, &config.settings.log_level);
@@ -158,6 +164,7 @@ fn setup(
     let supervisor = tauri::async_runtime::block_on(async {
         supervisor::spawn(
             config.clone(),
+            config_store.clone(),
             registry.clone(),
             vault.clone(),
             monitor,

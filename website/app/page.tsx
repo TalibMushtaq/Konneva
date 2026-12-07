@@ -1,3 +1,4 @@
+import { LiveStats } from "@/components/LiveStats";
 import { PlatformDownloads } from "@/components/PlatformDownloads";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -29,8 +30,9 @@ export default function Home() {
                 Step-by-step guide
               </a>
             </div>
+            <LiveStats />
             <p className="fine">
-              Credentials stay on your device. No telemetry. No auto-install.
+              Credentials stay on your device. Anonymous counts only. No auto-install.
             </p>
           </div>
           <WidgetPreview />
@@ -130,10 +132,10 @@ export default function Home() {
             </div>
             <div>
               <span className="point-mark">02</span>
-              <strong>No telemetry</strong>
+              <strong>Anonymous counts only</strong>
               <p>
-                The only non-portal request is a notify-only version check. It never downloads or
-                installs an update.
+                A random install ID reports a heartbeat while connected, with no credentials, SSID
+                or browsing data. Disable it in Settings.
               </p>
             </div>
             <div>

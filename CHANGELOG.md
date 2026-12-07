@@ -2,6 +2,24 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-08] - Konneva v1.0.0
+**What changed:** Bumped the desktop, UI, Android, Omarchy package, website fallback and update manifest to `1.0.0`; Android version code is now `3`. Published the v1.0.0 release with Windows, Omarchy/Arch, Android and checksum assets and refreshed the README, install guide, support matrix, device/testing logs and release notes.
+**Why:** The owner asked for the first official public version after the Windows, Omarchy and Android builds were working.
+**Impact:** v1.0.0 is the current download on the website and GitHub. The Windows installer remains unsigned and still triggers SmartScreen; the Android APK remains a sideloaded pilot signed with the local pilot key.
+**Follow-ups:** Record a physical Android portal login, complete the screen-reader pass, and sign the Windows build when a certificate is available.
+
+## [2026-12-08] - Anonymous active-user count
+**What changed:** Added `website/app/api/presence/route.ts`, `website/app/api/stats/route.ts`, `website/lib/stats.ts` and `website/components/LiveStats.tsx`; the home page shows active devices and total counted devices. Added an Upstash-compatible Redis client (KV/Upstash environment names), hashed install IDs, a 12-minute active window, a hashed per-IP rate limit and a hidden fallback when storage is absent. Added a random install ID and 5-minute heartbeat to the desktop supervisor and Android foreground service, with a **Share anonymous usage count** toggle in both Settings screens and updated privacy copy.
+**Why:** The owner wants a public live user counter on `konneva.vercel.app` without exposing credentials, SSIDs or portal data.
+**Impact:** Presence is on by default and opt-out. The heartbeat sends only a random install ID, platform and version; the server hashes the ID and never stores IP addresses. Live numbers stay hidden until the Vercel project has a KV/Upstash store.
+**Follow-ups:** Attach the free Upstash Redis integration in Vercel and set `KONNEVA_STATS_PEPPER`; verify counts from a physical device.
+
+## [2026-12-08] - Automatic campus SSID variants and app attribution
+**What changed:** Added `ssid_matches` in `konneva-types`, used it for profile matching, and emit/persist the current band variant when it matches. Mirrored the logic in `android/.../KonnevaService.kt`, `ui/src/lib/ssid.ts` and the setup wizard. Added the author line under the version in the desktop Settings/About block and the Android header. The Android status/settings tabs, connection diagram, saved-password hint and full-screen insets from the earlier UI pass are included in this release.
+**Why:** The owner switches between SSIDs such as “Alvas WiFi” and “Alvas WiFi 5G (T)” and had to edit the profile each time; the app also needed visible attribution.
+**Impact:** Exact profiles still work, but band-suffixed variants now match without editing and the saved SSID updates on the next check. A genuinely different network still shows “Different network”.
+**Follow-ups:** Confirm the auto-adopt path on the owner’s physical Android device and on a second Windows network.
+
 ## [2026-12-07] - Website platform picker and per-OS install guides
 **What changed:** Replaced the single mixed installer panel with three download cards (Windows, Linux, Android) and a three-step quick start at the top of the landing page. Added `/windows`, `/linux` and `/android` guide routes, each with a direct asset link, file name/size, copyable SHA-256, numbered install steps, permissions and uninstall notes. Added `lib/use-release.ts`, `SiteHeader`, `SiteFooter`, `PlatformDownloads`, `GuideDownload`, `Checksum`, `PlatformSwitch` and shared inline icons; removed the obsolete `components/DownloadCard.tsx`; updated metadata, footer copy, responsive CSS and the website README.
 **Why:** The owner asked for a user-friendly download flow: one installer per OS, each on its own page with all install steps, and APK/Windows/Linux choices plus a run guide at the top of the home page.

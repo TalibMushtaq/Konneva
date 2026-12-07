@@ -50,6 +50,22 @@
                     android:text="@string/subtitle"
                     android:textColor="@color/muted"
                     android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/versionLine"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/app_version"
+                    android:textColor="@color/muted"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_author"
+                    android:textColor="@color/muted"
+                    android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -384,6 +400,21 @@
                 android:layout_height="wrap_content"
                 android:checked="true"
                 android:text="Start Konneva after reboot" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/sharePresence"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Share anonymous usage count" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Sends a random install ID and a heartbeat while connected. No credentials, SSID or portal data."
+                android:textColor="@color/muted"
+                android:textSize="12sp" />
 
             <TextView
                 android:layout_width="match_parent"

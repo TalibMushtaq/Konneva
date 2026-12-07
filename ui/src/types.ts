@@ -42,6 +42,7 @@ export type Settings = {
   redactSsid: boolean;
   recheckSeconds: number;
   probeEndpoints: string[];
+  sharePresence: boolean;
 };
 
 export type FieldKind =

@@ -83,6 +83,7 @@ Rules:
 - [ ] Sentinel credentials never appear in logs.
 - [ ] No plaintext credentials in config or app data.
 - [ ] Release build uses the real OS keyring store.
-- [ ] No auto-update, telemetry, dynamic plugins or network listener.
+- [ ] No auto-update, credential telemetry, dynamic plugins or network listener.
+- [x] Optional anonymous presence sends only a random install ID, platform and version; it is off-switchable in Settings.
 - [ ] Signing key/certificate is outside the repo.
 - [ ] Threat model updated before release.

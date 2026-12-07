@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { api } from "../api";
 import type { KeyringStatus, Settings as AppSettings } from "../types";
 import { Banner, Button, Field, Section } from "../components/ui";
@@ -21,6 +22,11 @@ export function Settings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [version, setVersion] = useState("");
+
+  useEffect(() => {
+    getVersion().then(setVersion).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (settings && !draft) {
@@ -193,6 +199,28 @@ export function Settings({
         </div>
       </Section>
 
+      <Section
+        title="Privacy"
+        subtitle="Anonymous counts only; credentials, SSIDs and portal data are never sent."
+      >
+        <Field label="Anonymous usage count">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={draft.sharePresence}
+              onChange={(event) =>
+                setDraft({ ...draft, sharePresence: event.target.checked })
+              }
+            />
+            Send a random install ID and a heartbeat while connected
+          </label>
+        </Field>
+        <p className="muted small">
+          This only powers the public “active now” count. Unchecking it stops future heartbeats;
+          your saved login is never included.
+        </p>
+      </Section>
+
       <Section title="Keyring" subtitle="The password is never read back.">
         <dl className="facts">
           <dt>Backend</dt>
@@ -221,6 +249,13 @@ export function Settings({
           >
             Retry keyring
           </Button>
+        </div>
+      </Section>
+
+      <Section title="About">
+        <div className="about-block">
+          <strong>Konneva {version ? `v${version}` : "v1.0.0"}</strong>
+          <span className="muted small">by Talib Mushtaq</span>
         </div>
       </Section>
 

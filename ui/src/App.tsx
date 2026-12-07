@@ -239,7 +239,7 @@ function App() {
           <img className="brand-icon" src="/konneva-icon.png" alt="" />
           <div>
             <strong>Konneva</strong>
-            <span className="muted small">Sophos v1</span>
+            <span className="muted small">by Talib Mushtaq</span>
           </div>
         </div>
 

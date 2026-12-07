@@ -112,9 +112,11 @@ export function Help({
 
       <Section title="Privacy">
         <p>
-          Konneva has no telemetry and no cloud account. Connectivity probes contact the
-          configured third-party endpoints without credentials; the default list is in
-          Settings. Logs stay on this machine and are redacted.
+          Konneva has no account and never sends credentials to the cloud. Connectivity
+          probes contact the configured third-party endpoints without credentials; the
+          default list is in Settings. Anonymous presence sends only a random install ID,
+          platform and version while connected; disable it in Settings. Logs stay on this
+          machine and are redacted.
         </p>
       </Section>
     </div>
