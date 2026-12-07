@@ -133,7 +133,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           find release-assets -type f ! -name 'SHA256SUMS.txt' -print0 \
-            | xargs -0 gh release upload "${GITHUB_REF_NAME}" --clobber
+            | xargs -0 gh release upload -R "${GITHUB_REPOSITORY}" "${GITHUB_REF_NAME}" --clobber
 
   checksums:
     needs: [linux-deb, linux-rpm, windows-nsis]
