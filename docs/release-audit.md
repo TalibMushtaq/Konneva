@@ -15,7 +15,7 @@ a final signed v1.0 release.
 | Frontend tests | `npm --prefix ui test` | **9/9 passed** |
 | Frontend build | `npm --prefix ui run build` | PASS |
 | npm audit (prod) | `npm audit --omit=dev --audit-level=moderate` | 0 vulnerabilities |
-| Cargo advisories | `cargo audit` | PASS (4 allowed unmaintained warnings in the zbus stack) |
+| Cargo advisories | `cargo audit` | PASS (after patching `serde_json` 1.0.154 → 1.0.157 for RUSTSEC-2026-0649; 4 allowed unmaintained warnings in the zbus stack) |
 | Licenses/bans/sources | `cargo deny check` | PASS |
 | Core dependency guard | `scripts/check-core-deps.sh` | PASS |
 | Explicit keyring stores | `scripts/check-vault-stores.sh` | PASS |
