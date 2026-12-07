@@ -6,6 +6,7 @@ pkgbase = konneva
 	arch = x86_64
 	arch = aarch64
 	license = MIT
+	makedepends = git
 	makedepends = rust
 	makedepends = cargo
 	makedepends = nodejs
@@ -19,7 +20,7 @@ pkgbase = konneva
 	depends = hicolor-icon-theme
 	options = !lto
 	options = !debug
-	source = konneva-1.0.1.tar.gz::https://github.com/TalibMushtaq/Konneva/archive/refs/tags/v1.0.1.tar.gz
+	source = konneva::git+https://github.com/TalibMushtaq/Konneva.git#tag=v1.0.1
 	sha256sums = 95b68335e0c724800722aa85be364d0326616e6459aa4e56e299230a9c320750
 
 pkgname = konneva

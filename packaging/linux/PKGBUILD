@@ -19,6 +19,7 @@ depends=(
   'hicolor-icon-theme'
 )
 makedepends=(
+  'git'
   'rust'
   'cargo'
   'nodejs'
@@ -27,11 +28,11 @@ makedepends=(
   'libayatana-appindicator'
   'openssl'
 )
-source=("$pkgname-$pkgver.tar.gz::https://github.com/TalibMushtaq/Konneva/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('3a2a429e03ab9f61d4b3218989ef05623200c8f37909fa1f17f3fba34b76f439')
+source=("konneva::git+https://github.com/TalibMushtaq/Konneva.git#tag=v$pkgver")
+sha256sums=('SKIP')
 
 build() {
-  cd "Konneva-$pkgver"
+  cd "konneva"
   npm --prefix ui ci
   npm --prefix ui run build
   cd src-tauri
@@ -39,7 +40,7 @@ build() {
 }
 
 package() {
-  cd "Konneva-$pkgver"
+  cd "konneva"
   install -Dm755 src-tauri/target/release/konneva "$pkgdir/usr/bin/konneva"
   install -Dm644 packaging/linux/konneva.desktop \
     "$pkgdir/usr/share/applications/konneva.desktop"
