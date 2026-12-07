@@ -8,8 +8,8 @@ Konneva is a small, always-resident desktop app that keeps you signed in to capt
 
 ## What v1 will do
 
-- Target **Windows 11** and **Linux**. Linux v1 support is **Arch/Omarchy 4, Ubuntu LTS and Fedora** (GNOME/KDE desktop environments); KDE remains best-effort. Windows 10 22H2 is best-effort.
-- A sideloaded **Android 8+ pilot APK** is available; it runs as a foreground service with an ongoing notification.
+- Ship **Windows 11**, **Omarchy 4 / Arch** and **Android 8+** in v1. Windows 10 22H2 is best-effort. Ubuntu/Fedora desktop and non-Omarchy Arch desktops are built but paused until GUI/tray/login testing is complete.
+- The **Android APK** is sideloaded and runs as a foreground service with an ongoing notification.
 - Support **Sophos** as the first captive-portal provider.
 - Store credentials in the OS keyring (Windows Credential Manager / Linux Secret Service), with an in-memory “this session only” fallback.
 - Detect Wi-Fi changes, probe connectivity, authenticate through a guarded HTTP client, and recover after legitimate reconnect or session expiry.
