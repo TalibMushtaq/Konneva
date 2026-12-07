@@ -30,14 +30,39 @@
     "active": true,
     "targets": "all",
     "category": "Utility",
+    "publisher": "Konneva",
+    "copyright": "© 2026 Talib Mushtaq",
+    "homepage": "https://github.com/TalibMushtaq/Konneva",
+    "licenseFile": "../LICENSE",
     "shortDescription": "Captive-portal auto-login for Sophos networks",
     "longDescription": "Konneva keeps a desktop signed in to a configured captive-portal Wi-Fi network. v1 supports the Sophos portal only.",
+    "createUpdaterArtifacts": false,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "librsvg2-2"]
+      },
+      "rpm": {
+        "depends": ["webkit2gtk4.1", "gtk3", "librsvg2"],
+        "release": "1"
+      }
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "compression": "lzma"
+      }
+    }
   }
 }

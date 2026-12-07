@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 6 — live integration verified on Omarchy. The app logged in through the stored keyring credential after a controlled logout, auto-recovered on the next probe, survived a Wi-Fi reconnect, and logged one wrong-password failure without re-sending after the fix. Packaging/signing (Phase 7) and a second-person install (Phase 8) remain.** The UI is implemented; a manual screen-reader and 125% scaling pass remain. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match. The repository contains the Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client, Linux Wi-Fi monitors and probe client (`konneva-net`), the credential vault (`konneva-vault`), a test-only `konneva-testkit`, and the Tauri shell/UI.
+**Status: Phase 7 — packaging and release automation are prepared, but no public signed release has been published yet. Windows signing is still undecided, so CI can produce only a clearly labelled unsigned pilot; the `.deb`/`.rpm` build on GitHub runners but have not been installed on Ubuntu/Fedora hardware.** Live login/recovery, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy. The UI is implemented; a manual screen-reader and 125% scaling pass remain. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match.
 
 ## What v1 will do
 
@@ -40,6 +40,10 @@ docs/toolchain.md             Verified tool versions and prerequisites
 docs/keyring.md               Keyring backends, diagnostics and troubleshooting
 docs/network.md               Wi-Fi monitors, probes, VPN and source binding
 docs/autostart.md             Windows/Linux autostart and Hyprland notes
+docs/install.md               Install guide for Windows and Linux
+docs/uninstall.md             Uninstall and local-data cleanup
+docs/support-matrix.md        Honest tested-platform matrix
+docs/release-process.md       Build, sign, checksum and publish process
 docs/threat-model.md          Threat model (draft)
 docs/conformance/              Shared state-machine scenario format
 packaging/                    Windows/Linux packaging and signing notes
@@ -126,7 +130,7 @@ Because other students will install Konneva, a public release will need:
 - SHA-256 checksums and install/uninstall docs;
 - a support matrix that lists only tested OS/desktop/provider combinations.
 
-Releases will be hosted on **GitHub Releases**, with an **AUR** package for Arch. Windows signing is deliberately deferred until before Phase 7. See [`docs/decisions.md`](docs/decisions.md) and [`packaging/windows/README.md`](packaging/windows/README.md).
+Releases will be hosted on **GitHub Releases**, with an **AUR** package for Arch. Windows signing is deliberately deferred until a certificate/Azure decision. See [`docs/install.md`](docs/install.md), [`docs/uninstall.md`](docs/uninstall.md), [`docs/support-matrix.md`](docs/support-matrix.md), [`docs/release-process.md`](docs/release-process.md) and [`packaging/windows/README.md`](packaging/windows/README.md).
 
 ## License
 

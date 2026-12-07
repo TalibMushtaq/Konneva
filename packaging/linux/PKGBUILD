@@ -1,0 +1,51 @@
+# Maintainer: Talib Mushtaq <talib@example.invalid>
+# AUR package for Konneva (source build).
+#
+# Before submitting to the AUR:
+#   1. cut the matching v$pkgver release/tag;
+#   2. replace sha256sums=('SKIP') with the published tarball SHA-256;
+#   3. regenerate .SRCINFO with `makepkg --printsrcinfo > .SRCINFO`.
+pkgname=konneva
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Captive-portal auto-login for Sophos networks"
+arch=('x86_64' 'aarch64')
+url="https://github.com/TalibMushtaq/Konneva"
+license=('MIT')
+depends=(
+  'webkit2gtk-4.1'
+  'gtk3'
+  'librsvg'
+  'hicolor-icon-theme'
+)
+makedepends=(
+  'rust'
+  'cargo'
+  'nodejs'
+  'npm'
+  'pkgconf'
+  'libappindicator-gtk3'
+  'openssl'
+)
+source=("$pkgname-$pkgver.tar.gz::https://github.com/TalibMushtaq/Konneva/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "Konneva-$pkgver"
+  npm --prefix ui ci
+  npm --prefix ui run build
+  cd src-tauri
+  cargo build --release --locked
+}
+
+package() {
+  cd "Konneva-$pkgver"
+  install -Dm755 src-tauri/target/release/konneva "$pkgdir/usr/bin/konneva"
+  install -Dm644 packaging/linux/konneva.desktop \
+    "$pkgdir/usr/share/applications/konneva.desktop"
+  install -Dm644 src-tauri/icons/128x128.png \
+    "$pkgdir/usr/share/icons/hicolor/128x128/apps/konneva.png"
+  install -Dm644 src-tauri/icons/32x32.png \
+    "$pkgdir/usr/share/icons/hicolor/32x32/apps/konneva.png"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
