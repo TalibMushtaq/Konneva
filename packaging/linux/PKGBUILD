@@ -28,7 +28,7 @@ makedepends=(
   'openssl'
 )
 source=("$pkgname-$pkgver.tar.gz::https://github.com/TalibMushtaq/Konneva/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('6e2eb01316ada31c09fabad778ef4f64a04645a9a981a8244334dfa7641c272c')
+sha256sums=('3a2a429e03ab9f61d4b3218989ef05623200c8f37909fa1f17f3fba34b76f439')
 
 build() {
   cd "Konneva-$pkgver"
