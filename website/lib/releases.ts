@@ -73,6 +73,12 @@ function fallbackAssets(version: string): ReleaseAsset[] {
       digest: null,
     },
     {
+      name: `konneva-${version}-1-x86_64.pkg.tar.zst`,
+      size: 0,
+      url: assetUrl(version, `konneva-${version}-1-x86_64.pkg.tar.zst`),
+      digest: null,
+    },
+    {
       name: "UNSIGNED-PILOT.txt",
       size: 0,
       url: assetUrl(version, "UNSIGNED-PILOT.txt"),
@@ -168,6 +174,12 @@ export async function fetchLatestRelease(signal?: AbortSignal): Promise<ReleaseI
 export function windowsAsset(release: ReleaseInfo): ReleaseAsset | undefined {
   const executable = release.assets.filter((asset) => asset.name.toLowerCase().endsWith(".exe"));
   return executable.find((asset) => asset.name.toLowerCase().includes("setup")) ?? executable[0];
+}
+
+export function omarchyAsset(release: ReleaseInfo): ReleaseAsset | undefined {
+  return release.assets.find(
+    (asset) => asset.name.endsWith(".pkg.tar.zst") && !asset.name.includes("-debug"),
+  );
 }
 
 export function checksumsAsset(release: ReleaseInfo): ReleaseAsset | undefined {

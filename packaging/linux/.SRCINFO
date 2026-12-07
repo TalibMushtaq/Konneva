@@ -11,12 +11,14 @@ pkgbase = konneva
 	makedepends = nodejs
 	makedepends = npm
 	makedepends = pkgconf
-	makedepends = libappindicator-gtk3
+	makedepends = libayatana-appindicator
 	makedepends = openssl
 	depends = webkit2gtk-4.1
 	depends = gtk3
 	depends = librsvg
 	depends = hicolor-icon-theme
+	options = !lto
+	options = !debug
 	source = konneva-0.2.3.tar.gz::https://github.com/TalibMushtaq/Konneva/archive/refs/tags/v0.2.3.tar.gz
 	sha256sums = 95b68335e0c724800722aa85be364d0326616e6459aa4e56e299230a9c320750
 

@@ -48,3 +48,9 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Local makepkg build artifacts
+packaging/linux/pkg/
+packaging/linux/src/
+packaging/linux/*.pkg.tar.zst
+packaging/linux/*.tar.gz

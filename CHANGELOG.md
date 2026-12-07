@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Direct Omarchy package
+**What changed:** Built `konneva-0.2.3-1-x86_64.pkg.tar.zst` with `makepkg` and attached it to the `v0.2.3` GitHub release, updating `SHA256SUMS.txt` and the release notes. Fixed the PKGBUILD for modern Arch: `libayatana-appindicator` instead of the unavailable `libappindicator-gtk3`, and disabled LTO/debug packaging to avoid the `aws-lc-sys` link failure and debug package. Added a direct Omarchy/Arch card with install/uninstall commands to the website and updated the README/support matrix/device log.
+**Why:** The owner wants Omarchy users to install directly from the release/website without waiting for AUR registration.
+**Impact:** Omarchy/Arch users can run `sudo pacman -U ./konneva-0.2.3-1-x86_64.pkg.tar.zst`. The package is unsigned; checksums are published. Other Linux desktop support and AUR submission remain paused.
+**Follow-ups:** Record a real `pacman -U` install/launch/uninstall test on Omarchy; keep the website’s Vercel Output Directory at the default `.next`.
+
 ## [2026-12-07] - Static download website
 **What changed:** Added `website/`, a static Next.js 16 landing/download site with the Konneva brand/icon/fonts, a compact product preview, and a direct Windows installer card. The page fetches the newest published GitHub release in the browser (including pre-releases), shows the version/date/size/SHA-256 and direct asset URL, and falls back to `update.json` and a bundled version if GitHub is unavailable. The page is prerendered and has no API routes, database or environment variables. Updated the README/support matrix/device log to record the owner’s working Windows 11 run and pause Linux desktop/AUR work for now.
 **Why:** The owner wants users to install directly from a clean website instead of navigating GitHub, while avoiding a backend.

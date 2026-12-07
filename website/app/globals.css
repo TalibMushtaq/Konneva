@@ -695,6 +695,41 @@ h3 {
   color: var(--ink);
 }
 
+.arch-install {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px dashed var(--line);
+}
+
+.arch-head {
+  padding-bottom: 12px;
+  border-bottom: 0;
+}
+
+.arch-head h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+.install-code {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  overflow-x: auto;
+}
+
+.install-code code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre;
+  color: var(--ink);
+}
+
 .install-links {
   display: flex;
   flex-wrap: wrap;

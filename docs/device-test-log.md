@@ -55,6 +55,7 @@
 | 2026-12-07 | Unsigned pilot v0.2.2 | GitHub Releases | Pre-release `v0.2.2`; Windows SSID detection fix | PUBLISHED (Windows runtime/install still pending) |
 | 2026-12-07 | Unsigned pilot v0.2.3 | GitHub Releases | Pre-release `v0.2.3`; update notices, fleet guards, minimize | PUBLISHED (Windows runtime/install still pending) |
 | 2026-12-07 | Windows 11 owner run | Windows 11; version/build to be recorded | `v0.2.3` install, widget and portal login | PARTIAL — owner reports working; exact SmartScreen/tray/keyring/uninstall checklist still to record |
+| 2026-12-07 | Omarchy package build | Arch x86_64 host; Omarchy | `makepkg` 0.2.3 package, extract, `ldd` | PASS (package built, binary deps resolve; actual `pacman -U` install pending) |
 
 ## Test matrix
 

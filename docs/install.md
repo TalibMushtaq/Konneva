@@ -30,16 +30,28 @@ Uninstall from **Settings → Apps → Konneva**. If you enabled “Start at log
 turn it off in Konneva first so the HKCU Run value is removed; otherwise remove
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Konneva` manually.
 
-## Arch / Omarchy 4
+## Omarchy 4 / Arch
 
-AUR (once published):
+A ready-built package is attached to each release. AUR submission is paused
+until an AUR account is available, so install the direct package:
 
 ```bash
-yay -S konneva
-# or: paru -S konneva
+# Download konneva-0.2.3-1-x86_64.pkg.tar.zst from the release page
+sha256sum -c --ignore-missing SHA256SUMS.txt        # verify, optional but recommended
+sudo pacman -U ./konneva-0.2.3-1-x86_64.pkg.tar.zst
+konneva                            # start the widget
 ```
 
-Local PKGBUILD:
+Uninstall:
+
+```bash
+sudo pacman -Rns konneva
+```
+
+Dependencies come from the official Arch repositories. Enable “Start with
+system” in Konneva Settings for autostart.
+
+Local source build (alternative):
 
 ```bash
 cd packaging/linux

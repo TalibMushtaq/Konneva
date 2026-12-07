@@ -9,6 +9,7 @@ pkgver=0.2.3
 pkgrel=1
 pkgdesc="Captive-portal auto-login for Sophos networks"
 arch=('x86_64' 'aarch64')
+options=('!lto' '!debug')
 url="https://github.com/TalibMushtaq/Konneva"
 license=('MIT')
 depends=(
@@ -23,7 +24,7 @@ makedepends=(
   'nodejs'
   'npm'
   'pkgconf'
-  'libappindicator-gtk3'
+  'libayatana-appindicator'
   'openssl'
 )
 source=("$pkgname-$pkgver.tar.gz::https://github.com/TalibMushtaq/Konneva/archive/refs/tags/v$pkgver.tar.gz")

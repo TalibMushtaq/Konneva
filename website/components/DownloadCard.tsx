@@ -11,6 +11,7 @@ import {
   formatBytes,
   formatDate,
   fullDigest,
+  omarchyAsset,
   shortDigest,
   unsignedAsset,
   windowsAsset,
@@ -69,6 +70,7 @@ export function DownloadCard() {
   };
 
   const windows = windowsAsset(release);
+  const arch = omarchyAsset(release);
   const checksums = checksumsAsset(release);
   const unsigned = unsignedAsset(release);
   const digest = fullDigest(windows?.digest ?? null);
@@ -91,7 +93,7 @@ export function DownloadCard() {
       <div className="install-head">
         <div>
           <p className="eyebrow">Latest pilot</p>
-          <h2 id="install-title">Install on Windows</h2>
+          <h2 id="install-title">Install Konneva</h2>
           <p className="install-sub">
             Version <strong>v{release.version}</strong>
             {published ? ` · ${published}` : ""}
@@ -186,9 +188,40 @@ export function DownloadCard() {
       ) : null}
 
       <p className="fine install-note">
-        Unsigned pilot: Windows SmartScreen will warn. Verify the SHA-256 before running. Linux
-        packages are published but are not supported yet.
+        Unsigned pilot: Windows SmartScreen will warn. Verify the SHA-256 before running.
+        Other Linux desktop support is paused; the Omarchy package is available below.
       </p>
+
+      {arch ? (
+        <div className="arch-install">
+          <div className="install-head arch-head">
+            <div>
+              <p className="eyebrow">Omarchy / Arch</p>
+              <h3>Direct package</h3>
+              <p className="install-sub">
+                x86_64 · pacman · <span className="inline-tag">AUR not required</span>
+              </p>
+            </div>
+            <a className="button ghost" href={arch.url} download rel="noreferrer">
+              Download .pkg.tar.zst
+            </a>
+          </div>
+
+          <p className="fine">
+            Verify the checksum, then install the downloaded package. Dependencies come from
+            the official Arch repositories.
+          </p>
+          <pre className="install-code">
+            <code>{`sha256sum -c --ignore-missing SHA256SUMS.txt
+sudo pacman -U ./${arch.name}
+konneva`}</code>
+          </pre>
+          <p className="fine">
+            Uninstall with <code>sudo pacman -Rns konneva</code>. Enable “Start with system” in
+            Konneva Settings for autostart.
+          </p>
+        </div>
+      ) : null}
     </section>
   );
 }
