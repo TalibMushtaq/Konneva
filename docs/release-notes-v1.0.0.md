@@ -46,7 +46,7 @@ Get-FileHash .\Konneva_1.0.0_x64-setup.exe -Algorithm SHA256
 
 ### Windows 11
 
-1. Download the `.exe` and lists `SHA256SUMS.txt`.
+1. Download the `.exe` and the matching `SHA256SUMS.txt`.
 2. Verify the hash, then run the installer. It is per-user and needs no admin.
 3. If SmartScreen appears, choose **More info → Run anyway** only after the hash
    matches.

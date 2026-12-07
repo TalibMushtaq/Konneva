@@ -49,9 +49,17 @@ The only backend routes are the optional live-count endpoints:
 
 Both read an Upstash-compatible Redis store from `KV_REST_API_URL` and
 `KV_REST_API_TOKEN` (or the direct `UPSTASH_REDIS_REST_URL` /
-`UPSTASH_REDIS_REST_TOKEN` names). Add the free Upstash Redis integration in the
-Vercel project and redeploy. Without it, both routes return `configured: false`
-and the counter simply stays hidden; downloads and guides are unaffected.
+`UPSTASH_REDIS_REST_TOKEN` names). Enable it once:
+
+1. Open the Vercel project → **Storage** → **Upstash Redis** → create a free
+   database and connect it to the project.
+2. Confirm the generated `KV_REST_API_URL` and `KV_REST_API_TOKEN` variables are
+   present in **Settings → Environment Variables** for Production.
+3. Optionally add a long random `KONNEVA_STATS_PEPPER`.
+4. Redeploy. `GET /api/stats` should return `"configured": true`.
+
+Without it, both routes return `configured: false` and the counter simply stays
+hidden; downloads and guides are unaffected.
 
 The heartbeat contains only a random install ID, platform and version. The server
 hashes the ID before storing it and never stores IP addresses; the raw install ID
