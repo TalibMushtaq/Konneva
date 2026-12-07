@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 7 — the first Windows distribution is an unsigned pilot, published as a GitHub pre-release at https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3 with SHA-256 checksums. Signing is deferred because there is no budget; review by 2027-03-31. The `.deb`/`.rpm` install in Ubuntu/Fedora containers, but GUI/tray/login are not tested; Windows has not been installed or launched.** Live login/recovery, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy. The compact widget and expanded dashboard are verified at 125% scale; a manual screen-reader pass remains. The `0.2.3` pilot adds a Windows Wi-Fi monitor and a guided Wi-Fi scan/setup flow; Windows install and portal login still need the hardware test. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match.
+**Status: Phase 7 — the first Windows distribution is an unsigned pilot, published as a GitHub pre-release at https://github.com/TalibMushtaq/Konneva/releases/tag/v0.2.3 with SHA-256 checksums. Signing is deferred because there is no budget; review by 2027-03-31. The `.deb`/`.rpm` install in Ubuntu/Fedora containers, but GUI/tray/login are not tested; Windows 11 has been installed and is reported working on the owner’s machine; the formal SmartScreen/tray/keyring checklist is still being recorded.** Live login/recovery, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy. The compact widget and expanded dashboard are verified at 125% scale; a manual screen-reader pass remains. The `0.2.3` pilot adds a Windows Wi-Fi monitor and a guided Wi-Fi scan/setup flow. Linux desktop testing and the AUR submission are paused for now. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match.
 
 ## What v1 will do
 
@@ -38,7 +38,7 @@ This is deliberately stricter than “it builds”:
 | Ubuntu LTS / GNOME | `.deb` install/remove verified in an Ubuntu 24.04 container; GUI/tray/login pending |
 | Fedora / GNOME | `.rpm` install/remove verified in a Fedora container; GUI/tray/login pending |
 | Arch + GNOME/KDE | Package/desktop/tray tests pending |
-| Windows 11 | Unsigned NSIS artifact published; **not installed or launched** yet |
+| Windows 11 | Owner reports the `0.2.3` install, widget and login working; formal hardware checklist still being recorded |
 | Windows 10 22H2 | Best-effort, untested |
 
 Provider: **Sophos/Cyberoam** only. Login success and invalid credentials are
@@ -63,6 +63,7 @@ src-tauri/                    Tauri app package + Rust workspace
 src-tauri/src/                Shell: supervisor, tray, config, autostart, IPC
 src-tauri/crates/             Core, provider, network, vault and testkit crates
 ui/                           Vite + React + TypeScript dashboard
+website/                      Static Next.js download/landing page (Vercel)
 assets/branding/              App icon source files
 docs/design/                  Original widget mockup (not shipped)
 docs/protocol-sophos.md       Phase 0 protocol document (draft)
@@ -168,7 +169,7 @@ Because other students will install Konneva, a public release will need:
 - SHA-256 checksums and install/uninstall docs;
 - a support matrix that lists only tested OS/desktop/provider combinations.
 
-Releases will be hosted on **GitHub Releases**, with an **AUR** package for Arch. The first Windows distribution is an **unsigned pilot**; signing is deferred because there is no budget. See [`docs/unsigned-pilot.md`](docs/unsigned-pilot.md), [`docs/install.md`](docs/install.md), [`docs/uninstall.md`](docs/uninstall.md), [`docs/support-matrix.md`](docs/support-matrix.md), [`docs/release-process.md`](docs/release-process.md) and [`packaging/windows/README.md`](packaging/windows/README.md).
+Releases are hosted on **GitHub Releases**; the AUR package is prepared but submission is paused until an AUR account is available. The first Windows distribution is an **unsigned pilot**; signing is deferred because there is no budget. See [`docs/unsigned-pilot.md`](docs/unsigned-pilot.md), [`docs/install.md`](docs/install.md), [`docs/uninstall.md`](docs/uninstall.md), [`docs/support-matrix.md`](docs/support-matrix.md), [`docs/release-process.md`](docs/release-process.md) and [`packaging/windows/README.md`](packaging/windows/README.md).
 
 ## License
 

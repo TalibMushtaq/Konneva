@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Static download website
+**What changed:** Added `website/`, a static Next.js 16 landing/download site with the Konneva brand/icon/fonts, a compact product preview, and a direct Windows installer card. The page fetches the newest published GitHub release in the browser (including pre-releases), shows the version/date/size/SHA-256 and direct asset URL, and falls back to `update.json` and a bundled version if GitHub is unavailable. Added `vercel.json` and deployment instructions; no API routes, backend or environment variables are required. Updated the README/support matrix/device log to record the owner’s working Windows 11 run and pause Linux desktop/AUR work for now.
+**Why:** The owner wants users to install directly from a clean website instead of navigating GitHub, while keeping deployment static on Vercel and avoiding a backend.
+**Impact:** Vercel can deploy from the `website/` root with `npm run build` and the `out` directory. The page automatically follows new GitHub releases; no redeploy is needed. The website intentionally shows Windows only while Linux desktop testing is paused.
+**Follow-ups:** Deploy on Vercel, point the preferred domain at it, and verify the live page picks up the next release.
+
 ## [0.2.3] - 2026-12-07 - Update notices and fleet-safe login
 **What changed:** Added a notify-only update checker: the app reads a small `update.json` manifest from GitHub, compares semver, and shows an “update available” banner/button that opens the release page. Nothing is downloaded or installed automatically. Added a Windows minimize button to the widget and dashboard top bar. Added fleet-safety guards: additive 0–20% jitter on probe/retry timers, 0–30 s jitter before automatic logins, a 60-second automatic-login cooldown, a cap of three automatic logins per profile per hour, and a longer transient backoff starting at 60 seconds. Manual “Log in now” bypasses the automatic-login limiter. The portal probe remains a credential-free HTTP health check; the login endpoint is only contacted when a portal is detected.
 **Why:** The owner wants update awareness without auto-update risk and wants to avoid a thundering herd or accidental DoS against the campus portal if many students run the app.

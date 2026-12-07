@@ -54,6 +54,7 @@
 | 2026-12-07 | Unsigned pilot v0.2.1 | GitHub Releases | Pre-release `v0.2.1` | PUBLISHED (Windows install/SmartScreen still pending) |
 | 2026-12-07 | Unsigned pilot v0.2.2 | GitHub Releases | Pre-release `v0.2.2`; Windows SSID detection fix | PUBLISHED (Windows runtime/install still pending) |
 | 2026-12-07 | Unsigned pilot v0.2.3 | GitHub Releases | Pre-release `v0.2.3`; update notices, fleet guards, minimize | PUBLISHED (Windows runtime/install still pending) |
+| 2026-12-07 | Windows 11 owner run | Windows 11; version/build to be recorded | `v0.2.3` install, widget and portal login | PARTIAL — owner reports working; exact SmartScreen/tray/keyring/uninstall checklist still to record |
 
 ## Test matrix
 
