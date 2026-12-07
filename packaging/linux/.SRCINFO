@@ -18,6 +18,6 @@ pkgbase = konneva
 	depends = librsvg
 	depends = hicolor-icon-theme
 	source = konneva-0.1.0.tar.gz::https://github.com/TalibMushtaq/Konneva/archive/refs/tags/v0.1.0.tar.gz
-	sha256sums = SKIP
+	sha256sums = bae535683dfccc7d417375aa0124bafe609438657b57cd07eff23aa4f8435373
 
 pkgname = konneva

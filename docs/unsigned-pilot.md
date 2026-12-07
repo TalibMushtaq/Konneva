@@ -28,16 +28,16 @@ labelled pilot lets a small group test the app while the certificate is procured
 
 ## Distribution channel
 
-The release workflow builds artifacts but does not publish a GitHub Release.
-For the pilot, create a **GitHub pre-release** with:
-
-- the NSIS `.exe` (and Linux packages if tested),
-- `SHA256SUMS.txt`,
-- “UNSIGNED PILOT” in the title and body,
-- install/uninstall links,
-- known issues and the replacement date.
-
-Keep the feature set frozen during the pilot; only security/crash fixes.
+- **Channel:** GitHub **pre-release** `v0.1.0`, shared by direct link; no public
+  announcement.
+- **Initial testers:** project owner and classmates who receive the link
+  directly. Do not repost the installer to group chats or the wider student
+  body.
+- **Artifacts:** NSIS `.exe` (unsigned), `.deb`, `.rpm`, `SHA256SUMS.txt`,
+  `UNSIGNED-PILOT.txt`.
+- **Release URL:** <https://github.com/TalibMushtaq/Konneva/releases/tag/v0.1.0>
+- **Status:** published 2026-12-07 as a pre-release. Windows install/SmartScreen
+  and Linux GUI/tray/login still need tester reports.
 
 ## Tester checklist
 

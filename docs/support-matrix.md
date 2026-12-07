@@ -8,9 +8,9 @@
 | Arch + GNOME (AppIndicator extension) | AUR | Pending | Not tested |
 | Arch + GNOME (no extension) | AUR | Pending | Tray-unavailable fallback needs a real run |
 | Arch + KDE Plasma | AUR | Pending | Not tested |
-| Ubuntu LTS / GNOME | `.deb` | Pending | Package build/test not run |
-| Fedora / GNOME | `.rpm` | Pending | Package build/test not run |
-| Windows 11 | NSIS per-user `.exe` | Pending | CI compile only; no physical installer/tray/WLAN test |
+| Ubuntu LTS / GNOME | `.deb` | **Container install only** | Package install/remove in Ubuntu 24.04 Docker passed; GUI/tray/login not tested |
+| Fedora / GNOME | `.rpm` | **Container install only** | Package install/remove in Fedora Docker passed; GUI/tray/login not tested |
+| Windows 11 | NSIS per-user `.exe` | **Pilot artifact published; not installed** | Unsigned NSIS built and published; SmartScreen/tray/WLAN/install tests pending |
 | Windows 10 22H2 | NSIS per-user `.exe` | Best-effort, untested | Not in the v1 test matrix |
 
 ## Provider support

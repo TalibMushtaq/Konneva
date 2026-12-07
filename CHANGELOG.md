@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Publish unsigned pilot v0.1.0
+**What changed:** Ran the release workflow on tag `v0.1.0`, downloaded and verified all artifacts, and published a GitHub pre-release titled “Konneva 0.1.0 — UNSIGNED PILOT” with the NSIS `.exe`, `.deb`, `.rpm`, `SHA256SUMS.txt` and `UNSIGNED-PILOT.txt`. Filled the AUR tarball SHA-256 and regenerated `.SRCINFO`. Verified `.deb`/`.rpm` install/remove in Ubuntu 24.04 and Fedora containers.
+**Why:** The owner approved an unsigned pilot and asked for a limited pre-release while signing is deferred for budget.
+**Impact:** The pilot is public as a pre-release at https://github.com/TalibMushtaq/Konneva/releases/tag/v0.1.0. It is explicitly unsigned and not a final release. Windows install/SmartScreen and Linux GUI/tray/login remain tester/hardware checks.
+**Follow-ups:** Keep the pilot limited, collect SmartScreen/install reports, test the AUR package on Omarchy, and revisit signing at the 2027-03-31 review.
+
 ## [2026-12-07] - Signing deferred; pilot continues
 **What changed:** Recorded that OV code signing is **deferred because there is no budget**. The unsigned pilot remains the first distribution, with a 2027-03-31 review and a future funding/signing decision. Updated decisions, README, support matrix, pilot/OV docs, install/release docs and todo.
 **Why:** The owner has no budget for a certificate/identity validation; the project still needs a limited, clearly labelled test release.

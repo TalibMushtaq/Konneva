@@ -43,6 +43,10 @@
 | 2026-12-07 | App restart | College Wi-Fi (SSID redacted) | Stop/start the binary with the saved profile/keyring | PASS (`Connected`; secret-service backend; no session-only fallback) |
 | 2026-12-07 | Log secret scan | Live app log | Grep for username, password, cookies and Authorization headers | PASS (all clean; one login attempt/success logged) |
 | 2026-12-07 | Gateway follow | College Wi-Fi; two different DHCP gateways | Same SSID after reconnect with changed gateway | PASS after adding `useGateway`; fixed-host mode correctly produced `GatewayMismatch` |
+| 2026-12-07 | Release artifacts | GitHub Actions `Release artifacts` run 47773026282 | Build `.deb`/`.rpm`/NSIS + `SHA256SUMS.txt` from tag `v0.1.0` | PASS (4 artifacts; checksums verified) |
+| 2026-12-07 | Ubuntu package | Ubuntu 24.04 Docker container | Install/remove `Konneva_0.1.0_amd64.deb` | PASS (binary, desktop entry, icons present; no GUI/login test) |
+| 2026-12-07 | Fedora package | Fedora Docker container | Install/remove `Konneva-0.1.0-1.x86_64.rpm` | PASS (binary, desktop entry, icons present; no GUI/login test) |
+| 2026-12-07 | Unsigned pilot published | GitHub Releases | Pre-release `v0.1.0` with artifacts and checksums | PASS (pre-release, 5 assets; Windows install/SmartScreen still pending) |
 
 ## Test matrix
 
