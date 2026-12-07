@@ -63,7 +63,7 @@ src-tauri/                    Tauri app package + Rust workspace
 src-tauri/src/                Shell: supervisor, tray, config, autostart, IPC
 src-tauri/crates/             Core, provider, network, vault and testkit crates
 ui/                           Vite + React + TypeScript dashboard
-website/                      Static Next.js download/landing page (Vercel)
+website/                      Next.js download/landing page (Vercel, no API routes)
 assets/branding/              App icon source files
 docs/design/                  Original widget mockup (not shipped)
 docs/protocol-sophos.md       Phase 0 protocol document (draft)

@@ -3,9 +3,9 @@
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [2026-12-07] - Static download website
-**What changed:** Added `website/`, a static Next.js 16 landing/download site with the Konneva brand/icon/fonts, a compact product preview, and a direct Windows installer card. The page fetches the newest published GitHub release in the browser (including pre-releases), shows the version/date/size/SHA-256 and direct asset URL, and falls back to `update.json` and a bundled version if GitHub is unavailable. Added `vercel.json` and deployment instructions; no API routes, backend or environment variables are required. Updated the README/support matrix/device log to record the owner’s working Windows 11 run and pause Linux desktop/AUR work for now.
-**Why:** The owner wants users to install directly from a clean website instead of navigating GitHub, while keeping deployment static on Vercel and avoiding a backend.
-**Impact:** Vercel can deploy from the `website/` root with `npm run build` and the `out` directory. The page automatically follows new GitHub releases; no redeploy is needed. The website intentionally shows Windows only while Linux desktop testing is paused.
+**What changed:** Added `website/`, a static Next.js 16 landing/download site with the Konneva brand/icon/fonts, a compact product preview, and a direct Windows installer card. The page fetches the newest published GitHub release in the browser (including pre-releases), shows the version/date/size/SHA-256 and direct asset URL, and falls back to `update.json` and a bundled version if GitHub is unavailable. The page is prerendered and has no API routes, database or environment variables. Updated the README/support matrix/device log to record the owner’s working Windows 11 run and pause Linux desktop/AUR work for now.
+**Why:** The owner wants users to install directly from a clean website instead of navigating GitHub, while avoiding a backend.
+**Impact:** Vercel can deploy from the `website/` root with its normal Next.js preset and the default `.next` output directory. The page automatically follows new GitHub releases; no redeploy is needed. The website intentionally shows Windows only while Linux desktop testing is paused.
 **Follow-ups:** Deploy on Vercel, point the preferred domain at it, and verify the live page picks up the next release.
 
 ## [0.2.3] - 2026-12-07 - Update notices and fleet-safe login

@@ -16,11 +16,12 @@ Open <http://localhost:3000>.
 
 ```bash
 npm run build
-npx serve out
+npm run start
 ```
 
-The site is exported as static files because it has no API routes or server-side
-state.
+The page is prerendered at build time and the release lookup runs in the
+browser. There are no API routes, server actions, database or environment
+variables.
 
 ## How the latest release is found
 
@@ -48,7 +49,7 @@ network calls are made directly by the visitor's browser to GitHub.
 2. Set **Root Directory** to `website`.
 3. Framework preset: **Next.js**.
 4. Build command: `npm run build`.
-5. Output directory: `out` (also set in `vercel.json`).
+5. **Output Directory:** leave the default (`.next`). Do not set it to `out`.
 6. Deploy. No environment variables are needed.
 
 To show a new version, publish a GitHub release as usual. The page fetches it on
