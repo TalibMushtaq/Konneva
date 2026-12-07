@@ -132,6 +132,7 @@
 | 2026-12-07 | Fedora package | Fedora Docker | Install/remove `.rpm` | PASS (binary/desktop/icons; no GUI/login) |
 | 2026-12-07 | Unsigned pilot | GitHub pre-release | `v0.1.0` assets + `SHA256SUMS.txt` | PUBLISHED (Windows SmartScreen/install still pending) |
 | 2026-12-07 | Unsigned pilot v0.2.0 | GitHub pre-release | `v0.2.0` widget assets + `SHA256SUMS.txt` | PUBLISHED (Windows SmartScreen/install still pending) |
+| 2026-12-07 | Windows Wi-Fi pilot v0.2.1 | CI run `47816640280` | Tag `v0.2.1`; Windows monitor + Wi-Fi scan + portal-host guide | PASS (build/checksums; Windows runtime/login still pending) |
 
 This is component evidence, not a full app support claim. See [`device-test-log.md`](device-test-log.md).
 

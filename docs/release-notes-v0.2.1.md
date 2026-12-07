@@ -26,12 +26,12 @@ trust. Do not disable SmartScreen.
 
 ## Download
 
-| Artifact | Verify |
+| Artifact | SHA-256 |
 |---|---|
-| `Konneva_0.2.1_x64-setup.exe` | SHA-256 in `SHA256SUMS.txt` |
-| `Konneva_0.2.1_amd64.deb` | SHA-256 in `SHA256SUMS.txt` |
-| `Konneva-0.2.1-1.x86_64.rpm` | SHA-256 in `SHA256SUMS.txt` |
-| `UNSIGNED-PILOT.txt` | included with the release |
+| `Konneva_0.2.1_x64-setup.exe` | `6a93838b8f36f0ec1dd4e7a170f9afae1314a564795531cadc960edbdb0a0c43` |
+| `Konneva_0.2.1_amd64.deb` | `f4a387ac449c053c41851a54498fe2c33b287ca40136c6bdb49819aba8243568` |
+| `Konneva-0.2.1-1.x86_64.rpm` | `f97a52582ca354d5e6e77da8a701e1c60ae804736edd532494e5d14130787379` |
+| `UNSIGNED-PILOT.txt` | `104e33476de3abdb3964bb95f12f824ac196e7f6e1ca9ea7fa292fe4e011e268` |
 
 Windows PowerShell:
 

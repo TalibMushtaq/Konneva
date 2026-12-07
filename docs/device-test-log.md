@@ -50,6 +50,8 @@
 | 2026-12-07 | Unsigned pilot published | GitHub Releases | Pre-release `v0.1.0` with artifacts and checksums | PASS (pre-release, 5 assets; Windows install/SmartScreen still pending) |
 | 2026-12-07 | Widget pilot artifacts | GitHub Actions `Release artifacts` run 47805460053 | Build `.deb`/`.rpm`/NSIS + `SHA256SUMS.txt` from tag `v0.2.0` | PASS (4 artifacts; checksums verified) |
 | 2026-12-07 | Unsigned pilot v0.2.0 | GitHub Releases | Pre-release `v0.2.0` widget build | PASS (pre-release, 5 assets; Windows install/SmartScreen still pending) |
+| 2026-12-07 | Windows Wi-Fi + guided setup pilot | GitHub Actions `Release artifacts` run 47816640280 | Tag `v0.2.1`; Windows monitor, `scan_wifi`, portal-host guide | PASS (4 artifacts; checksums verified; Windows runtime/login still pending) |
+| 2026-12-07 | Unsigned pilot v0.2.1 | GitHub Releases | Pre-release `v0.2.1` | PUBLISHED (Windows install/SmartScreen still pending) |
 
 ## Test matrix
 
