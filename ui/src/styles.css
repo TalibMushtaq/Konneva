@@ -452,6 +452,37 @@ a {
   text-transform: uppercase;
 }
 
+.portal-guide {
+  display: grid;
+  gap: 8px;
+  margin: var(--s2) 0 0;
+}
+
+.portal-guide img {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
+.portal-guide figcaption {
+  max-width: 760px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.portal-guide code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
 .credential-saved {
   display: flex;
   flex-wrap: wrap;

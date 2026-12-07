@@ -421,6 +421,18 @@ export function Wizard({
                 />
               </Field>
             </div>
+            <figure className="portal-guide">
+              <img
+                src="/wifi-portal-host-guide.png"
+                alt="Browser address bar on the campus sign-in page. The portal host is the address after http://, for example 192.168.150.1:8090."
+              />
+              <figcaption>
+                On the sign-in page, the portal host is the address shown after{" "}
+                <code>http://</code> — for example <code>192.168.150.1:8090</code>. The host
+                is the part before the colon. Your campus address may differ; keep
+                “current gateway” enabled unless you know it is fixed.
+              </figcaption>
+            </figure>
             <p className="muted small">
               The campus hands out a different gateway per connection. Following the current
               gateway keeps the profile working after roaming; the SSID must still match.

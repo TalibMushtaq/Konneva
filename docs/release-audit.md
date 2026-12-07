@@ -94,6 +94,24 @@ The compact-widget build was released as `v0.2.0` on 2026-12-07.
 floating/placement. It does not change the security posture; the Windows
 hardware pass remains the release gate.
 
+## v0.2.1 Windows Wi-Fi addendum
+
+The guided-setup build was released as `v0.2.1` on 2026-12-07.
+
+| Check | Result |
+|---|---|
+| Rust tests | **138 passed, 10 ignored** |
+| Frontend tests | **15/15 passed** |
+| CI (`47815687842`) | PASS, including `rust-windows` |
+| Windows Wi-Fi backend | `WindowsWifiMonitor` + `scan_wifi`; PowerShell/netadapter and `netsh` |
+| Windows runtime/login | **PENDING** (hardware) |
+| Capabilities | unchanged from v0.2.0 |
+
+The Windows backend reads the active Wi-Fi adapter, SSID, IPv4 address, gateway,
+default route and VPN state, and lists nearby networks for setup. The setup
+wizard requires a verified connection to the chosen SSID. These paths compile
+on Windows but still need a real Windows 11 install/login run.
+
 ## Conclusion
 
 The pilot is suitable for a small tester group, not a general student release.
