@@ -36,12 +36,19 @@
 | 2026-12-06 | Linux Wi-Fi monitor | Omarchy/Hyprland + NetworkManager | Live `nmcli` snapshot (interface/SSID/IP/gateway/default route) + parser/preflight tests | PASS |
 | 2026-12-06 | Tauri shell scaffold | Omarchy 4.5.0 / Hyprland 0.56.2 / Wayland | `tauri dev`: strict CSP, hidden-by-default config, debug window shown, Vite dashboard embedded | PASS (mapped, visible window titled `Konneva`, class `konneva`, `xwayland: false`; no startup error) |
 | 2026-12-07 | Windows build toolchain | GitHub Actions `windows-latest` | `cargo check --workspace` after building the dashboard | PASS (compile only; no window, WLAN, keyring or installer test on physical Windows yet) |
+| 2026-12-07 | Live app login | College Wi-Fi (SSID redacted); Omarchy/Hyprland | Controlled logout → app `--login-now` with stored keyring credential → independent HTTPS probe | PASS (`LIVE`, exactly 1 login attempt, internet restored in 2 s) |
+| 2026-12-07 | Automatic recovery | College Wi-Fi (SSID redacted); 30 s recheck | Controlled logout while app stayed running | PASS (portal detected on the next probe; 1 attempt, `LIVE`, internet restored) |
+| 2026-12-07 | Live wrong password | College Wi-Fi (SSID redacted) | One deliberate wrong-password attempt with the real username | PASS for portal (`LOGIN` → `AuthFailed`); **found a retry-on-network-flap bug** (5 attempts). Fixed with permanent-failure profile lockout; not repeated live to avoid lockout risk. Reducer/conformance tests now cover zero retry. |
+| 2026-12-07 | Wi-Fi disconnect/reconnect | College Wi-Fi (SSID redacted); NetworkManager | `nmcli device disconnect wlan0` → reconnect after 5 s | PASS (same SSID, internet restored within 1 s, no credential loop) |
+| 2026-12-07 | App restart | College Wi-Fi (SSID redacted) | Stop/start the binary with the saved profile/keyring | PASS (`Connected`; secret-service backend; no session-only fallback) |
+| 2026-12-07 | Log secret scan | Live app log | Grep for username, password, cookies and Authorization headers | PASS (all clean; one login attempt/success logged) |
+| 2026-12-07 | Gateway follow | College Wi-Fi; two different DHCP gateways | Same SSID after reconnect with changed gateway | PASS after adding `useGateway`; fixed-host mode correctly produced `GatewayMismatch` |
 
 ## Test matrix
 
 | Date | Tester | OS / desktop | Version | Provider | Build | Tray | Wi-Fi events | Keyring | Autostart | Login | Reconnect | Expiry | Sleep/resume | Exit | Install | Uninstall | Result | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-|  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| 2026-12-07 | Talib | Omarchy / Hyprland | 4.5.0 / 0.56.2 | Sophos | working tree after Phase 6 | PASS | PASS | PASS | PASS (hidden launch) | PASS | PASS | PASS (controlled logout) | [ ] | [ ] | [ ] | [ ] | PARTIAL — live login/recovery verified; install/sleep/exit still pending | component rows above; logs under app data (SSID redacted) |
 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 

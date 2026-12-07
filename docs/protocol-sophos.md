@@ -5,7 +5,9 @@
 **Owner:** Talib
 **Last updated:** 2026-12-07
 
-> This document is the single source of truth for the Sophos provider. The portal page and client JavaScript were captured read-only. A controlled logout→fresh-login cycle then captured both response shapes: logout returned `LOGIN`, and exactly one fresh login POST returned `LIVE`. A later non-retrying invalid-credential POST with a deliberately nonexistent username captured the portal’s generic `LOGIN` failure message. Maximum-login-limit, session-expiry and user-agent checks are still pending; the college plan does not expose a data/usage-limit response, so that case is not applicable. Do not claim the remaining cases until they are captured.
+> This document is the single source of truth for the Sophos provider. The portal page and client JavaScript were captured read-only. A controlled logout→fresh-login cycle then captured both response shapes: logout returned `LOGIN`, and exactly one fresh login POST returned `LIVE`. A later non-retrying invalid-credential POST with a deliberately nonexistent username captured the portal’s generic `LOGIN` failure message. On 2026-12-07 the desktop app logged in through the stored keyring credential after a controlled logout, auto-recovered on its next probe, survived a Wi-Fi disconnect/reconnect, and a deliberate wrong password returned `LOGIN`/`AuthFailed`. That run exposed a retry-on-network-flap bug (now fixed and covered by reducer tests); it was not repeated live to avoid lockout risk. Maximum-login-limit and user-agent checks remain pending; the college plan does not expose a data/usage-limit response, so that case is not applicable. Do not claim the remaining cases until they are captured.
+>
+> The campus gateway changes between connections for the same SSID (observed `192.168.150.1` and `192.168.20.1`). New profiles therefore support `useGateway`: the current private Wi-Fi gateway becomes the portal host while the SSID must still match. A fixed `portalHost` remains available.
 
 ## 0. Capture summary
 
@@ -169,7 +171,7 @@ Use `<status>` for classification, not `<message>`. The message is for the user 
 | Rule | Value |
 |---|---|
 | Scheme | `http` only (captured) |
-| Host | exactly the configured private portal host; must be a private IPv4 for HTTP |
+| Host | exactly the configured private portal host, or the current private Wi-Fi gateway when `useGateway` is enabled; always a private IPv4 for HTTP |
 | Port | 8090 |
 | Login path | `/login.xml` |
 | Detection path | `/` (GET only, no credentials) |

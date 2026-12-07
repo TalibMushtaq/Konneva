@@ -41,6 +41,7 @@ export function Wizard({
   const [providerId, setProviderId] = useState(providers[0]?.id ?? "sophos");
   const [host, setHost] = useState(status?.gateway ?? "");
   const [port, setPort] = useState(8090);
+  const [followGateway, setFollowGateway] = useState(true);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [httpAccepted, setHttpAccepted] = useState(false);
@@ -61,8 +62,9 @@ export function Wizard({
 
   const profile = (): Profile => {
     const config = configFromProvider(provider);
-    config.portalHost = host.trim();
+    config.portalHost = followGateway ? status?.gateway ?? host.trim() : host.trim();
     config.portalPort = port;
+    config.useGateway = followGateway;
     return {
       id: profileId,
       name: name.trim() || "College Wi-Fi",
@@ -208,17 +210,41 @@ export function Wizard({
         ) : null}
 
         {step === 3 ? (
-          <div className="grid-2">
-            <Field label="Portal host" help="Usually the Wi-Fi gateway; a private IPv4.">
-              <input value={host} onChange={(event) => setHost(event.target.value)} />
-            </Field>
-            <Field label="Portal port">
+          <div className="stack">
+            <label className="check">
               <input
-                type="number"
-                value={port}
-                onChange={(event) => setPort(Number(event.target.value))}
+                type="checkbox"
+                checked={followGateway}
+                onChange={(event) => {
+                  setFollowGateway(event.target.checked);
+                  if (event.target.checked && status?.gateway) setHost(status.gateway);
+                }}
               />
-            </Field>
+              The portal is the current Wi-Fi gateway (recommended)
+            </label>
+            <div className="grid-2">
+              <Field
+                label="Portal host"
+                help="Usually the Wi-Fi gateway; a private IPv4."
+              >
+                <input
+                  value={host}
+                  disabled={followGateway}
+                  onChange={(event) => setHost(event.target.value)}
+                />
+              </Field>
+              <Field label="Portal port">
+                <input
+                  type="number"
+                  value={port}
+                  onChange={(event) => setPort(Number(event.target.value))}
+                />
+              </Field>
+            </div>
+            <p className="muted small">
+              The campus hands out a different gateway per connection. Following the current
+              gateway keeps the profile working after roaming; the SSID must still match.
+            </p>
           </div>
         ) : null}
 

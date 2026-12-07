@@ -58,42 +58,60 @@ pub async fn save_credentials(
     }
 
     let credentials = Credentials::new(username, password);
-    runtime
-        .vault
-        .save(&profile.credential_ref, &credentials)
-        .map_err(|error| error.to_string())?;
+    let vault = runtime.vault.clone();
+    let reference = profile.credential_ref.clone();
+    let diagnostics = tokio::task::spawn_blocking(move || {
+        vault.save(&reference, &credentials)?;
+        Ok::<_, konneva_vault::VaultError>(vault.diagnostics())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())?;
 
-    update_keyring(&runtime, runtime.vault.diagnostics());
+    update_keyring(&runtime, diagnostics);
     runtime.send(Event::CredentialsChanged);
     Ok(())
 }
 
 #[tauri::command]
-pub fn clear_credentials(runtime: State<'_, Runtime>, profile_id: String) -> CommandResult<()> {
+pub async fn clear_credentials(
+    runtime: State<'_, Runtime>,
+    profile_id: String,
+) -> CommandResult<()> {
     let profile = find_profile(&runtime, &profile_id)?;
-    runtime
-        .vault
-        .clear(&profile.credential_ref)
-        .map_err(|error| error.to_string())?;
-    update_keyring(&runtime, runtime.vault.diagnostics());
+    let vault = runtime.vault.clone();
+    let reference = profile.credential_ref.clone();
+    let diagnostics = tokio::task::spawn_blocking(move || {
+        vault.clear(&reference)?;
+        Ok::<_, konneva_vault::VaultError>(vault.diagnostics())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())?;
+
+    update_keyring(&runtime, diagnostics);
     runtime.send(Event::CredentialsChanged);
     Ok(())
 }
 
 #[tauri::command]
-pub fn get_credential_status(
+pub async fn get_credential_status(
     runtime: State<'_, Runtime>,
     profile_id: String,
 ) -> CommandResult<CredentialStatus> {
     let profile = find_profile(&runtime, &profile_id)?;
-    match runtime.vault.load(&profile.credential_ref) {
-        Ok(Some(credentials)) => Ok(CredentialStatus {
+    let vault = runtime.vault.clone();
+    let reference = profile.credential_ref.clone();
+    tokio::task::spawn_blocking(move || match vault.load(&reference) {
+        Ok(Some(credentials)) => CredentialStatus {
             present: true,
             username: Some(credentials.username.expose_secret().to_string()),
-        }),
-        Ok(None) => Ok(CredentialStatus::default()),
-        Err(_) => Ok(CredentialStatus::default()),
-    }
+        },
+        Ok(None) => CredentialStatus::default(),
+        Err(_) => CredentialStatus::default(),
+    })
+    .await
+    .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -241,10 +259,13 @@ pub fn clear_log(runtime: State<'_, Runtime>) -> CommandResult<()> {
 }
 
 #[tauri::command]
-pub fn retry_keyring(runtime: State<'_, Runtime>) -> KeyringStatusDto {
-    let diagnostics = runtime.vault.retry();
+pub async fn retry_keyring(runtime: State<'_, Runtime>) -> CommandResult<KeyringStatusDto> {
+    let vault = runtime.vault.clone();
+    let diagnostics = tokio::task::spawn_blocking(move || vault.retry())
+        .await
+        .map_err(|error| error.to_string())?;
     update_keyring(&runtime, diagnostics.clone());
-    diagnostics.into()
+    Ok(diagnostics.into())
 }
 
 #[tauri::command]

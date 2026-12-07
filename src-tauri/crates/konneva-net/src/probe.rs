@@ -32,15 +32,26 @@ pub struct ProbeEndpoint {
     pub expected_status: u16,
     /// Optional body marker that must also be present.
     pub expected_body: Option<String>,
+    /// HTTPS (or otherwise trusted) success is strong evidence of internet.
+    /// A plain-HTTP success can be injected by a transparent proxy/portal.
+    pub strong: bool,
 }
 
 impl ProbeEndpoint {
     pub fn new(url: &str, expected_status: u16, expected_body: Option<&str>) -> Self {
+        let url = Url::parse(url).expect("default probe URL is valid");
         Self {
-            url: Url::parse(url).expect("default probe URL is valid"),
+            strong: url.scheme() == "https",
+            url,
             expected_status,
             expected_body: expected_body.map(str::to_string),
         }
+    }
+
+    /// Mark an endpoint as strong even if it uses HTTP (tests only).
+    pub fn with_strong(mut self, strong: bool) -> Self {
+        self.strong = strong;
+        self
     }
 
     /// Build an endpoint from the settings list, inferring the common checks.
@@ -54,6 +65,7 @@ impl ProbeEndpoint {
             (200, None)
         };
         Ok(Self {
+            strong: parsed.scheme() == "https",
             url: parsed,
             expected_status,
             expected_body,
@@ -132,6 +144,7 @@ impl ProbeClient {
 
     pub async fn probe(&self) -> ProbeReport {
         let mut saw_response = false;
+        let mut weak_internet = false;
 
         for endpoint in &self.config.endpoints {
             match self.get(&endpoint.url).await {
@@ -140,13 +153,19 @@ impl ProbeClient {
                     let class = classify(endpoint, &observation);
                     match class {
                         ProbeClass::Internet => {
-                            return ProbeReport {
-                                class,
-                                portal: None,
-                                detail: SafeMsg::new(
-                                    "an independent endpoint answered as expected",
-                                ),
-                            };
+                            if endpoint.strong {
+                                return ProbeReport {
+                                    class,
+                                    portal: None,
+                                    detail: SafeMsg::new(
+                                        "an independent HTTPS endpoint answered as expected",
+                                    ),
+                                };
+                            }
+                            // A plain-HTTP success can be injected by the portal
+                            // proxy. Keep looking for a strong endpoint or the
+                            // portal root before declaring internet.
+                            weak_internet = true;
                         }
                         ProbeClass::PortalIntercept => {
                             let portal = match &self.config.portal_url {
@@ -168,15 +187,29 @@ impl ProbeClient {
             }
         }
 
+        // No strong endpoint succeeded. A captive portal can block TLS and
+        // answer only on its gateway root, so try that read-only page before
+        // declaring "no internet". The supervisor still runs provider
+        // detection on it.
+        if let Some(url) = &self.config.portal_url
+            && let Some(portal) = self.portal_observation(url).await
+        {
+            return ProbeReport {
+                class: ProbeClass::PortalIntercept,
+                portal: Some(portal),
+                detail: SafeMsg::new("probes failed but the portal root answered"),
+            };
+        }
+
         ProbeReport {
-            class: if saw_response {
+            class: if saw_response || weak_internet {
                 ProbeClass::Unknown
             } else {
                 ProbeClass::NoInternet
             },
             portal: None,
-            detail: SafeMsg::new(if saw_response {
-                "probe endpoints answered, but none looked like normal internet"
+            detail: SafeMsg::new(if saw_response || weak_internet {
+                "probe endpoints answered, but none gave strong internet evidence"
             } else {
                 "no probe endpoint could be reached"
             }),
@@ -293,7 +326,7 @@ mod tests {
     }
 
     fn endpoint(server: &MockServer, path: &str, status: u16, body: Option<&str>) -> ProbeEndpoint {
-        ProbeEndpoint::new(&format!("{}{}", server.uri(), path), status, body)
+        ProbeEndpoint::new(&format!("{}{}", server.uri(), path), status, body).with_strong(true)
     }
 
     #[tokio::test]
@@ -385,8 +418,9 @@ mod tests {
             .mount(&server)
             .await;
 
-        let client = ProbeClient::new(config(&server, vec![endpoint(&server, "/slow", 204, None)]))
-            .expect("client");
+        let mut config = config(&server, vec![endpoint(&server, "/slow", 204, None)]);
+        config.portal_url = None;
+        let client = ProbeClient::new(config).expect("client");
         assert_eq!(client.probe().await.class, ProbeClass::NoInternet);
     }
 
@@ -462,6 +496,40 @@ mod tests {
 
         let client = ProbeClient::new(config).expect("client");
         assert_eq!(client.probe().await.class, ProbeClass::Internet);
+    }
+
+    #[tokio::test]
+    async fn portal_root_can_explain_failed_tls_probes() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/portal"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("Sophos portal"))
+            .mount(&server)
+            .await;
+
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("listener");
+        let dead_port = listener.local_addr().expect("addr").port();
+        drop(listener);
+
+        let config = config(
+            &server,
+            vec![ProbeEndpoint::new(
+                &format!("https://127.0.0.1:{dead_port}/generate_204"),
+                204,
+                None,
+            )],
+        );
+        let client = ProbeClient::new(config).expect("client");
+        let report = client.probe().await;
+
+        assert_eq!(report.class, ProbeClass::PortalIntercept);
+        assert!(
+            report
+                .portal
+                .expect("portal observation")
+                .body_text()
+                .contains("Sophos")
+        );
     }
 
     #[tokio::test]

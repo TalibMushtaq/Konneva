@@ -107,7 +107,7 @@
 | Date | Environment | Test | Result |
 |---|---|---|---|
 | 2026-12-06 | Omarchy/Hyprland + GNOME Keyring Secret Service | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
-| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 122 passed, 9 ignored by default |
+| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 126 passed, 10 ignored by default |
 | 2026-12-07 | Private D-Bus session | `scripts/test-keyring-sessions.sh` | PASS (missing, locked, recreated/orphaned keyring) |
 | 2026-12-07 | NetworkManager D-Bus | `cargo test -p konneva-net dbus_ -- --ignored` | PASS (live snapshot, nmcli agreement, start/stop) |
 | 2026-12-07 | Probe client | `cargo test -p konneva-net live_default_probe -- --ignored` | PASS (`Internet`) |
@@ -120,6 +120,12 @@
 | 2026-12-07 | Omarchy/Hyprland + GNOME Keyring | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
 | 2026-12-07 | Private D-Bus session with a locked login collection | `cargo test -p konneva-vault os_keyring_missing_or_locked_is_typed -- --ignored` | PASS (`Locked`, no auto-unlock, no loop) |
 | 2026-12-07 | Private D-Bus session with no Secret Service bus | same ignored test with a missing bus | PASS (`Unavailable`, immediate) |
+| 2026-12-07 | Live app login | College Wi-Fi (SSID redacted) | Controlled logout → app `--login-now` with keyring credential | PASS (`LIVE`, 1 attempt, internet restored in 2 s) |
+| 2026-12-07 | Automatic recovery | College Wi-Fi (SSID redacted) | Logout while the app remained running (30 s recheck) | PASS (one auto login, `LIVE`) |
+| 2026-12-07 | Wi-Fi disconnect/reconnect | College Wi-Fi (SSID redacted) | `nmcli` disconnect/reconnect | PASS (internet/SSID restored, no loop) |
+| 2026-12-07 | Wrong password (live) | College Wi-Fi (SSID redacted) | One deliberate wrong password | PASS for `AuthFailed`; found and fixed a retry-on-network-flap bug. Not repeated live to avoid lockout. |
+| 2026-12-07 | Gateway change | College Wi-Fi (SSID redacted) | Same SSID, different DHCP gateway | PASS with `useGateway`; fixed-host mode correctly refused |
+| 2026-12-07 | Log secret scan | Live app log | Username/password/cookie/Authorization grep | PASS |
 
 This is component evidence, not a full app support claim. See [`device-test-log.md`](device-test-log.md).
 

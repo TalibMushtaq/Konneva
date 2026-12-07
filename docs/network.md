@@ -24,6 +24,15 @@ signals and keeps a 15-second poll fallback. It never changes a connection.
 returns `NeedsSetup(VpnActive)` and sends no credentials. Konneva does not try to
 force traffic around the VPN.
 
+### Portal host follows the gateway
+
+Some campus networks hand out a different default gateway per connection
+(observed: `192.168.150.1` and `192.168.20.1` for the same SSID). A fixed portal
+host therefore breaks after roaming/DHCP changes. The profile setting
+`useGateway` makes the current private Wi-Fi gateway the portal host while still
+requiring the configured SSID and provider detection. The fixed `portalHost` is
+kept as a fallback/hint. This is the default for new profiles.
+
 ## Probes
 
 `ProbeClient` is credential-free and bound to the Wi-Fi IPv4 address so a
@@ -43,13 +52,17 @@ Classification:
 
 | Observation | Result |
 |---|---|
-| Expected status/body | `Internet` |
+| Strong (HTTPS) expected status/body | `Internet` |
 | 3xx redirect (not followed) | `PortalIntercept` |
 | 2xx with an unexpected body | `PortalIntercept` |
+| All strong probes fail, portal root answers | `PortalIntercept` |
 | All endpoints unreachable / timeout / TLS failure | `NoInternet` |
 | Responses but none recognised | `Unknown` |
 
-On `PortalIntercept`, the client may fetch the configured portal root once,
+A plain-HTTP success alone is weak evidence because a transparent proxy or
+portal can inject it. The default probes are HTTPS-first; the HTTP endpoint is
+kept only as a fallback and never by itself declares internet. On
+`PortalIntercept`, the client may fetch the configured portal root once,
 read-only, to build a `ProbeObservation` for provider detection. Redirects are
 never followed and the body is capped at 256 KiB.
 
@@ -80,6 +93,9 @@ never followed and the body is capped at 256 KiB.
 | 2026-12-07 | D-Bus vs `nmcli` snapshots agree | PASS |
 | 2026-12-07 | D-Bus monitor initial event + clean stop | PASS |
 | 2026-12-07 | Live default probe | PASS (`Internet`) |
+| 2026-12-07 | Controlled logout → app login | PASS (1 attempt, `LIVE`, internet restored in 2 s) |
+| 2026-12-07 | Automatic portal recovery | PASS (30 s recheck; login success) |
+| 2026-12-07 | Wi-Fi disconnect/reconnect | PASS (internet and SSID restored; no credential retry loop) |
 | Pending | Wi-Fi off/on, switch SSID, suspend/resume | Manual hardware test |
 | Pending | Ubuntu/Fedora | Needs those machines |
 | Pending | Ethernet + Wi-Fi source check | Needs Ethernet |

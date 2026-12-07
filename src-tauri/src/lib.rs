@@ -29,9 +29,15 @@ use crate::supervisor::SupervisorUpdate;
 
 pub fn run() {
     let autostart_flag = std::env::args().any(|arg| arg == "--autostart");
+    let login_now_flag = std::env::args().any(|arg| arg == "--login-now");
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if args.iter().any(|arg| arg == "--login-now")
+                && let Some(runtime) = app.try_state::<Runtime>()
+            {
+                runtime.send(Event::UserLoginNow);
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 let _ = window.unminimize();
@@ -39,7 +45,7 @@ pub fn run() {
             }
         }))
         .setup(move |app| {
-            setup(app, autostart_flag)?;
+            setup(app, autostart_flag, login_now_flag)?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -77,7 +83,11 @@ pub fn run() {
         .expect("failed to start the Konneva desktop shell");
 }
 
-fn setup(app: &mut tauri::App, autostart_flag: bool) -> Result<(), Box<dyn std::error::Error>> {
+fn setup(
+    app: &mut tauri::App,
+    autostart_flag: bool,
+    login_now_flag: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     let config_dir = app.path().config_dir()?.join("konneva");
     let data_dir = app.path().local_data_dir()?.join("konneva");
     let config_store = ConfigStore::new(config_dir.join("config.json"));
@@ -171,6 +181,8 @@ fn setup(app: &mut tauri::App, autostart_flag: bool) -> Result<(), Box<dyn std::
                         .read()
                         .map(|status| status.clone())
                         .unwrap_or_default();
+                    let mut status = status;
+                    status.tray_available = runtime.tray_available();
                     if runtime.tray_available() {
                         tray::update(&handle, tray_from_label(&status.tray_state));
                     }
@@ -217,6 +229,9 @@ fn setup(app: &mut tauri::App, autostart_flag: bool) -> Result<(), Box<dyn std::
 
     if let Some(runtime) = app.try_state::<Runtime>() {
         runtime.send(Event::UserStart);
+        if login_now_flag {
+            runtime.send(Event::UserLoginNow);
+        }
     }
 
     Ok(())

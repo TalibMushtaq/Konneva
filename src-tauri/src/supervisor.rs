@@ -15,7 +15,7 @@ use konneva_provider_api::{LoginContext, PortalHttp};
 use konneva_state::{
     AppState, Effect, Event, LogLevel, LoginGate, SetupReason, StateMachine, WifiEvent,
 };
-use konneva_types::{ProbeClass, Profile, SafeMsg};
+use konneva_types::{ProbeClass, Profile, SafeMsg, WifiSnapshot};
 use konneva_vault::CredentialVault;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
@@ -141,6 +141,7 @@ impl Supervisor {
                 }
                 event = events.recv() => {
                     let Some(event) = event else { break };
+                    tracing::debug!(target: "konneva", "event: {}", event_label(&event));
                     if let Event::ProbeFinished(class) = &event {
                         self.probe_label = Some(probe_label(*class).to_string());
                     }
@@ -270,6 +271,7 @@ impl Supervisor {
         abort(&mut self.probe_task);
         let events = self.events.clone();
         let config = self.config.clone();
+        let registry = self.registry.clone();
         let snapshot = self.state.last_wifi().cloned();
         let status = self.status.clone();
         let updates = self.updates.clone();
@@ -301,7 +303,7 @@ impl Supervisor {
                 .filter_map(|url| ProbeEndpoint::from_url(url).ok())
                 .collect();
 
-            let portal_url = portal_url_from_profile(profile.as_ref());
+            let portal_url = portal_url_from_profile(profile.as_ref(), &snapshot);
 
             let mut probe_config = ProbeConfig::new(wifi_ip);
             probe_config.endpoints = endpoints;
@@ -315,11 +317,23 @@ impl Supervisor {
                 }
             };
 
+            let mut class = report.class;
+            if class == ProbeClass::PortalIntercept
+                && let (Some(observation), Some(profile)) = (&report.portal, &profile)
+                && let Some(provider) = registry.get(&profile.provider)
+                && provider.detect(observation, &profile.provider_config)
+                    == konneva_provider_api::DetectVerdict::NoMatch
+            {
+                // Do not send credentials to a portal-looking page that is not
+                // the configured provider's login page.
+                class = ProbeClass::NoInternet;
+            }
+
             if let Ok(mut status) = status.write() {
-                status.probe = Some(probe_label(report.class).to_string());
+                status.probe = Some(probe_label(class).to_string());
             }
             let _ = updates.send(SupervisorUpdate::Status);
-            let _ = events.send(Event::ProbeFinished(report.class));
+            let _ = events.send(Event::ProbeFinished(class));
         }));
     }
 
@@ -355,15 +369,23 @@ impl Supervisor {
                 return;
             };
 
-            let credentials = match vault.load(&profile.credential_ref) {
-                Ok(Some(credentials)) => credentials,
-                Ok(None) => {
-                    let _ = events.send(Event::SetupRequired(SetupReason::MissingCredentials));
-                    return;
-                }
-                Err(error) => {
-                    let _ = events.send(Event::SetupRequired(setup_for_vault_error(&error)));
-                    return;
+            let credentials = {
+                let vault = vault.clone();
+                let reference = profile.credential_ref.clone();
+                match tokio::task::spawn_blocking(move || vault.load(&reference)).await {
+                    Ok(Ok(Some(credentials))) => credentials,
+                    Ok(Ok(None)) => {
+                        let _ = events.send(Event::SetupRequired(SetupReason::MissingCredentials));
+                        return;
+                    }
+                    Ok(Err(error)) => {
+                        let _ = events.send(Event::SetupRequired(setup_for_vault_error(&error)));
+                        return;
+                    }
+                    Err(_) => {
+                        let _ = events.send(Event::SetupRequired(SetupReason::KeyringError));
+                        return;
+                    }
                 }
             };
 
@@ -379,7 +401,7 @@ impl Supervisor {
                 )));
                 return;
             };
-            let Some((host, port)) = portal_endpoint(&profile) else {
+            let Some((host, port)) = portal_endpoint(&profile, &snapshot) else {
                 let _ = events.send(Event::SetupRequired(SetupReason::MissingProvider));
                 return;
             };
@@ -394,7 +416,14 @@ impl Supervisor {
                 return;
             }
 
-            let rules = provider.guard_rules(&profile.provider_config);
+            let mut provider_config = profile.provider_config.clone();
+            if provider_config.get_bool("useGateway").unwrap_or(false) {
+                provider_config.0.insert(
+                    "portalHost".to_string(),
+                    serde_json::Value::String(host.to_string()),
+                );
+            }
+            let rules = provider.guard_rules(&provider_config);
             let client = match GuardedHttpClient::new(GuardedClientConfig::new(wifi_ip, rules)) {
                 Ok(client) => client,
                 Err(_) => {
@@ -412,14 +441,20 @@ impl Supervisor {
                 return;
             };
             let context = LoginContext {
-                config: profile.provider_config.clone(),
+                config: provider_config,
                 snapshot,
                 portal_url,
                 http: Arc::new(client) as Arc<dyn PortalHttp>,
                 now_ms: now_ms(),
             };
 
+            tracing::info!(target: "konneva", "login attempt profile={}", profile.id);
             let result = provider.login(&context, &credentials).await;
+            tracing::info!(
+                target: "konneva",
+                "login result: {}",
+                login_result_label(&result)
+            );
             let _ = events.send(Event::LoginFinished(result));
         }));
     }
@@ -526,18 +561,26 @@ fn schedule(
     }));
 }
 
-fn portal_url_from_profile(profile: Option<&Profile>) -> Option<Url> {
+fn portal_url_from_profile(profile: Option<&Profile>, snapshot: &WifiSnapshot) -> Option<Url> {
     let profile = profile?;
-    let (host, port) = portal_endpoint(profile)?;
+    let (host, port) = portal_endpoint(profile, snapshot)?;
     Url::parse(&format!("http://{host}:{port}/")).ok()
 }
 
-fn portal_endpoint(profile: &Profile) -> Option<(Ipv4Addr, u16)> {
-    let host = profile
+fn portal_endpoint(profile: &Profile, snapshot: &WifiSnapshot) -> Option<(Ipv4Addr, u16)> {
+    let host = if profile
         .provider_config
-        .get_str("portalHost")?
-        .parse()
-        .ok()?;
+        .get_bool("useGateway")
+        .unwrap_or(false)
+    {
+        snapshot.gateway?
+    } else {
+        profile
+            .provider_config
+            .get_str("portalHost")?
+            .parse()
+            .ok()?
+    };
     let port = profile
         .provider_config
         .get_u16("portalPort")
@@ -551,6 +594,39 @@ fn probe_label(class: ProbeClass) -> &'static str {
         ProbeClass::PortalIntercept => "portal",
         ProbeClass::NoInternet => "no-internet",
         ProbeClass::Unknown => "unknown",
+    }
+}
+
+fn login_result_label(result: &konneva_provider_api::LoginResult) -> &'static str {
+    use konneva_provider_api::LoginResult;
+    match result {
+        LoginResult::Success => "success",
+        LoginResult::AlreadyAuthenticated => "already-authenticated",
+        LoginResult::InvalidCredentials => "invalid-credentials",
+        LoginResult::SessionLimitReached => "session-limit",
+        LoginResult::AccountBlocked(_) => "account-blocked",
+        LoginResult::Transient(_) => "transient",
+        LoginResult::Unexpected(_) => "unexpected",
+    }
+}
+
+fn event_label(event: &Event) -> &'static str {
+    match event {
+        Event::UserStart => "UserStart",
+        Event::UserStop => "UserStop",
+        Event::UserLoginNow => "UserLoginNow",
+        Event::WifiChanged(_) => "WifiChanged",
+        Event::ProbeFinished(_) => "ProbeFinished",
+        Event::ProbeTimerFired => "ProbeTimerFired",
+        Event::PreflightFailed(_) => "PreflightFailed",
+        Event::LoginFinished(_) => "LoginFinished",
+        Event::RetryTimerFired => "RetryTimerFired",
+        Event::CredentialsChanged => "CredentialsChanged",
+        Event::ProfilesChanged(_) => "ProfilesChanged",
+        Event::KeyringStatusChanged(_) => "KeyringStatusChanged",
+        Event::Resume => "Resume",
+        Event::Shutdown => "Shutdown",
+        Event::SetupRequired(_) => "SetupRequired",
     }
 }
 

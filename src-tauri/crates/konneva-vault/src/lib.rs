@@ -643,6 +643,15 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "reads a real entry named college from the OS keyring"]
+    fn live_college_entry_load() {
+        let vault = OsKeyringVault::new_default().expect("OS keyring should initialize");
+        let reference = CredRef::new("college").expect("valid credential ref");
+        let loaded = vault.load(&reference).expect("load");
+        eprintln!("college_entry_present={}", loaded.is_some());
+    }
+
+    #[test]
     #[ignore = "run inside a disposable keyring session"]
     fn os_keyring_orphan_seed() {
         let vault = OsKeyringVault::new_default().expect("OS keyring should initialize");

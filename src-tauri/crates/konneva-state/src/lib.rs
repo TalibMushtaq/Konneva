@@ -153,6 +153,7 @@ pub struct StateMachine {
     attempt: u32,
     last_wifi: Option<WifiSnapshot>,
     allow_auto_login: bool,
+    failed_profile: Option<String>,
     keyring: KeyringStatus,
 }
 
@@ -183,6 +184,7 @@ impl StateMachine {
             attempt: 0,
             last_wifi: None,
             allow_auto_login: true,
+            failed_profile: None,
             keyring: KeyringStatus::Ok,
         }
     }
@@ -248,6 +250,7 @@ impl StateMachine {
 
         self.monitoring = true;
         self.allow_auto_login = true;
+        self.failed_profile = None;
         self.attempt = 0;
 
         let mut effects = vec![Effect::StartMonitor, Effect::TrayState(TrayState::Checking)];
@@ -285,6 +288,7 @@ impl StateMachine {
         }
 
         self.allow_auto_login = true;
+        self.failed_profile = None;
         self.attempt = 0;
 
         if let Some(profile) = self.active_profile.clone() {
@@ -368,7 +372,8 @@ impl StateMachine {
                             != Some(profile.id.as_str());
 
                         if changed {
-                            self.allow_auto_login = true;
+                            self.allow_auto_login =
+                                self.failed_profile.as_deref() != Some(profile.id.as_str());
                             self.attempt = 0;
                         }
 
@@ -437,7 +442,7 @@ impl StateMachine {
                     profile_id: profile.id.clone(),
                 };
                 self.attempt = 0;
-                self.allow_auto_login = true;
+                self.allow_auto_login = self.failed_profile.is_none();
 
                 vec![
                     Effect::TrayState(TrayState::Connected),
@@ -494,6 +499,7 @@ impl StateMachine {
                     message: SafeMsg::new("unexpected probe result"),
                 };
                 self.allow_auto_login = false;
+                self.failed_profile = Some(profile.id.clone());
 
                 vec![
                     Effect::TrayState(TrayState::Error),
@@ -524,6 +530,7 @@ impl StateMachine {
                 };
                 self.attempt = 0;
                 self.allow_auto_login = true;
+                self.failed_profile = None;
 
                 vec![
                     Effect::TrayState(TrayState::Connected),
@@ -542,6 +549,7 @@ impl StateMachine {
                     failure: AuthFailure::InvalidCredentials,
                 };
                 self.allow_auto_login = false;
+                self.failed_profile = Some(profile.id.clone());
 
                 vec![
                     Effect::TrayState(TrayState::Error),
@@ -562,6 +570,7 @@ impl StateMachine {
                     failure: AuthFailure::SessionLimitReached,
                 };
                 self.allow_auto_login = false;
+                self.failed_profile = Some(profile.id.clone());
 
                 vec![
                     Effect::TrayState(TrayState::Error),
@@ -580,6 +589,7 @@ impl StateMachine {
                     failure: AuthFailure::AccountBlocked(message),
                 };
                 self.allow_auto_login = false;
+                self.failed_profile = Some(profile.id.clone());
 
                 vec![
                     Effect::TrayState(TrayState::Error),
@@ -616,6 +626,7 @@ impl StateMachine {
                     message: message.clone(),
                 };
                 self.allow_auto_login = false;
+                self.failed_profile = Some(profile.id.clone());
 
                 vec![
                     Effect::TrayState(TrayState::Error),
@@ -645,7 +656,12 @@ impl StateMachine {
     }
 
     fn on_probe_timer(&mut self) -> Vec<Effect> {
-        if !self.monitoring || !matches!(&self.state, AppState::Connected { .. }) {
+        if !self.monitoring
+            || !matches!(
+                &self.state,
+                AppState::Connected { .. } | AppState::Backoff { .. } | AppState::Error { .. }
+            )
+        {
             return Vec::new();
         }
 
@@ -678,6 +694,7 @@ impl StateMachine {
         }
 
         self.allow_auto_login = true;
+        self.failed_profile = None;
         self.attempt = 0;
 
         let mut effects = vec![Effect::CancelInFlight, Effect::CancelRetry];
@@ -699,6 +716,7 @@ impl StateMachine {
         self.login_in_flight = false;
         self.attempt = 0;
         self.allow_auto_login = true;
+        self.failed_profile = None;
 
         let mut effects = vec![Effect::CancelInFlight, Effect::CancelRetry];
 
@@ -794,15 +812,19 @@ impl StateMachine {
                 self.ensure_provider_available(&profile)?;
 
                 // Plan rule: SSID matches the profile and the default gateway
-                // matches the configured portal host. A mismatch is a setup
-                // problem, never a reason to send credentials somewhere else.
-                if let (Some(expected), Some(actual)) =
-                    (profile_portal_host(&profile), snapshot.gateway)
-                {
+                // matches the portal host. Some campuses hand out a different
+                // gateway per connection; `useGateway` opts into using the
+                // current private gateway while still requiring the SSID match.
+                let expected = if portal_follows_gateway(&profile) {
+                    snapshot.gateway
+                } else {
+                    profile_portal_host(&profile)
+                };
+                if let (Some(expected), Some(actual)) = (expected, snapshot.gateway) {
                     if expected != actual {
                         return Err(SetupReason::GatewayMismatch);
                     }
-                } else if profile_portal_host(&profile).is_some() && snapshot.gateway.is_none() {
+                } else if expected.is_some() && snapshot.gateway.is_none() {
                     return Err(SetupReason::GatewayMismatch);
                 }
 
@@ -913,6 +935,13 @@ fn profile_portal_host(profile: &Profile) -> Option<Ipv4Addr> {
         .provider_config
         .get_str(PORTAL_HOST_KEY)
         .and_then(|host| host.parse().ok())
+}
+
+fn portal_follows_gateway(profile: &Profile) -> bool {
+    profile
+        .provider_config
+        .get_bool("useGateway")
+        .unwrap_or(false)
 }
 
 fn recheck_ms(profile: &Profile) -> u64 {
@@ -1310,6 +1339,24 @@ mod tests {
     }
 
     #[test]
+    fn current_gateway_mode_accepts_a_new_dhcp_gateway() {
+        let mut profile = profile();
+        profile
+            .provider_config
+            .0
+            .insert("useGateway".to_string(), serde_json::json!(true));
+        let mut machine = StateMachine::new(vec![profile]);
+        machine.reduce(Event::UserStart);
+
+        let mut snapshot = snapshot("COLLEGE_SSID");
+        snapshot.gateway = Some("203.0.113.1".parse().expect("valid gateway"));
+        let effects = machine.reduce(Event::WifiChanged(WifiEvent::Changed(snapshot)));
+
+        assert!(matches!(machine.state(), AppState::Probing { .. }));
+        assert!(has_probe(&effects));
+    }
+
+    #[test]
     fn unreadable_ssid_can_match_by_gateway_with_a_warning() {
         let mut machine = machine();
         machine.reduce(Event::UserStart);
@@ -1413,6 +1460,43 @@ mod tests {
     }
 
     #[test]
+    fn invalid_credentials_stay_locked_after_reconnect_same_profile() {
+        let mut machine = machine();
+        reach_portal(&mut machine);
+        machine.reduce(Event::LoginFinished(LoginResult::InvalidCredentials));
+
+        machine.reduce(Event::WifiChanged(WifiEvent::Disconnected));
+        machine.reduce(Event::WifiChanged(WifiEvent::Changed(snapshot(
+            "COLLEGE_SSID",
+        ))));
+        let effects = machine.reduce(Event::ProbeFinished(ProbeClass::PortalIntercept));
+
+        assert_eq!(count_login(&effects), 0);
+        assert!(matches!(
+            machine.state(),
+            AppState::PortalDetected { .. } | AppState::AuthFailed { .. }
+        ));
+    }
+
+    #[test]
+    fn invalid_credentials_do_not_block_a_different_profile() {
+        let mut machine = StateMachine::new(vec![profile(), second_profile()]);
+        machine.reduce(Event::UserStart);
+        machine.reduce(Event::WifiChanged(WifiEvent::Changed(snapshot(
+            "COLLEGE_SSID",
+        ))));
+        machine.reduce(Event::ProbeFinished(ProbeClass::PortalIntercept));
+        machine.reduce(Event::LoginFinished(LoginResult::InvalidCredentials));
+
+        let mut lab = snapshot("LAB_SSID");
+        lab.gateway = Some("192.0.2.2".parse().expect("gateway"));
+        machine.reduce(Event::WifiChanged(WifiEvent::Changed(lab)));
+        let effects = machine.reduce(Event::ProbeFinished(ProbeClass::PortalIntercept));
+
+        assert_eq!(count_login(&effects), 1);
+    }
+
+    #[test]
     fn session_expiry_reprobes_and_logs_in_again() {
         let mut machine = machine();
         start_and_connect(&mut machine);
@@ -1438,7 +1522,7 @@ mod tests {
         machine.reduce(Event::ProbeFinished(ProbeClass::NoInternet));
         assert!(matches!(machine.state(), AppState::Backoff { .. }));
 
-        let effects = machine.reduce(Event::RetryTimerFired);
+        let effects = machine.reduce(Event::ProbeTimerFired);
         assert!(has_probe(&effects));
 
         let effects = machine.reduce(Event::ProbeFinished(ProbeClass::Internet));

@@ -17,6 +17,7 @@ function newProfile(providers: ProviderInfo[], status: Status | null): Profile {
   const provider = providers[0];
   const id = `profile-${Date.now()}`;
   const config = defaultConfig(provider);
+  config.useGateway = true;
   if (status?.gateway) config.portalHost = status.gateway;
   return {
     id,
@@ -212,6 +213,27 @@ export function Networks({
           </div>
 
           <h3>Portal fields</h3>
+          <Field
+            label="Portal follows current gateway"
+            help="Recommended on campus Wi-Fi where DHCP hands out a different gateway per connection."
+          >
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={Boolean(draft.providerConfig.useGateway)}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    providerConfig: {
+                      ...draft.providerConfig,
+                      useGateway: event.target.checked,
+                    },
+                  })
+                }
+              />
+              Use the current Wi-Fi gateway as the portal host
+            </label>
+          </Field>
           <div className="grid-2">
             {(selectedProvider?.settingsSchema.fields ?? []).map((field) => (
               <ProviderField
