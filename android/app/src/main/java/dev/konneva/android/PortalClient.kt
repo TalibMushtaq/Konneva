@@ -142,7 +142,7 @@ class PortalClient {
             readTimeout = 8_000
             instanceFollowRedirects = false
             useCaches = false
-            setRequestProperty("User-Agent", "Konneva-Android/0.2.3")
+            setRequestProperty("User-Agent", "Konneva-Android/${BuildConfig.VERSION_NAME}")
         }
 
     private fun classifyResponse(body: String): LoginResult {
