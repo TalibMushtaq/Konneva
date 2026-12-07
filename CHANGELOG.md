@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Website platform picker and per-OS install guides
+**What changed:** Replaced the single mixed installer panel with three download cards (Windows, Linux, Android) and a three-step quick start at the top of the landing page. Added `/windows`, `/linux` and `/android` guide routes, each with a direct asset link, file name/size, copyable SHA-256, numbered install steps, permissions and uninstall notes. Added `lib/use-release.ts`, `SiteHeader`, `SiteFooter`, `PlatformDownloads`, `GuideDownload`, `Checksum`, `PlatformSwitch` and shared inline icons; removed the obsolete `components/DownloadCard.tsx`; updated metadata, footer copy, responsive CSS and the website README.
+**Why:** The owner asked for a user-friendly download flow: one installer per OS, each on its own page with all install steps, and APK/Windows/Linux choices plus a run guide at the top of the home page.
+**Impact:** Static routes `/windows`, `/linux` and `/android`. The GitHub release lookup still runs client-side, so a new release updates every card and guide without a redeploy. No backend, API routes or new dependencies. Long shell commands wrap on phones to avoid horizontal overflow.
+**Follow-ups:** Verify the three new routes on the live Vercel deployment after CI.
+
 ## [2026-12-07] - Android status/settings split and connection diagram
 **What changed:** Split the Android screen into **Status** and **Settings** tabs. Status shows an animated This PC → Wi-Fi → Firewall → Internet diagram, the live SSID/IPv4/gateway/portal values, Start/Stop and **Log in now**; the form moved to Settings with a saved-password hint. Applied system-bar and cutout insets so the header no longer runs under the status bar, bumped the APK version code to 2, and rebuilt/signed the pilot APK.
 **Why:** The single long form hid the current state, gave no feedback while checking, and overlapped the system bars. The owner asked for the desktop-style feedback and a real status view.

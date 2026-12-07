@@ -25,7 +25,8 @@ variables.
 
 ## How the latest release is found
 
-`components/DownloadCard.tsx` runs entirely in the browser:
+`lib/use-release.ts` runs entirely in the browser and is shared by the landing
+page and the platform guides:
 
 1. It asks the public GitHub Releases API for the newest published release,
    including pre-releases.
@@ -36,9 +37,10 @@ variables.
 4. If that also fails, it shows the known fallback version in
    `lib/releases.ts`.
 
-The Windows `.exe`, Omarchy/Arch `.pkg.tar.zst` and Android `.apk` are selected
-from the release assets. Other Linux desktop support is paused, so no
-`.deb`/`.rpm` cards are shown.
+The landing page shows one card per platform and links to `/windows`, `/linux`
+and `/android` for the full install steps. The Windows `.exe`, Omarchy/Arch
+`.pkg.tar.zst` and Android `.apk` are selected from the release assets. Other
+Linux desktop support is paused, so no `.deb`/`.rpm` cards are shown.
 
 No backend, API route, database or environment variable is required. The only
 network calls are made directly by the visitor's browser to GitHub.
