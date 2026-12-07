@@ -2,15 +2,20 @@ package dev.konneva.android
 
 import android.Manifest
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -53,6 +58,26 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         settingsStore = SettingsStore(this)
 
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+
+        binding.tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) showSection(checkedId == R.id.tabStatus)
+        }
+        showSection(true)
+
         binding.save.setOnClickListener { saveSettings(showToast = true) }
         binding.toggle.setOnClickListener {
             if (settingsStore.load().monitoring) {
@@ -84,6 +109,23 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         loadSettings()
         updateToggle()
+        refreshFacts()
+    }
+
+    private fun showSection(status: Boolean) {
+        binding.statusSection.visibility = if (status) View.VISIBLE else View.GONE
+        binding.settingsSection.visibility = if (status) View.GONE else View.VISIBLE
+    }
+
+    private fun refreshFacts() {
+        val settings = settingsStore.load()
+        val network = NetworkReader(this).read()
+        val snapshot = (network as? NetworkState.Wifi)?.snapshot
+        val host = if (settings.useGateway) snapshot?.gateway ?: settings.portalHost else settings.portalHost
+        binding.statusSsid.text = snapshot?.ssid ?: "—"
+        binding.statusIp.text = snapshot?.ipv4 ?: "—"
+        binding.statusGateway.text = snapshot?.gateway ?: "—"
+        binding.statusPortal.text = "$host:${settings.portalPort}"
     }
 
     private fun loadSettings() {
@@ -95,7 +137,7 @@ class MainActivity : AppCompatActivity() {
         binding.useGateway.isChecked = settings.useGateway
         binding.startOnBoot.isChecked = settings.startOnBoot
         binding.password.setText("")
-        binding.password.hint = if (settingsStore.hasPassword()) {
+        binding.passwordLayout.hint = if (settingsStore.hasPassword()) {
             "Saved password — leave blank to keep"
         } else {
             "Password"
@@ -124,6 +166,8 @@ class MainActivity : AppCompatActivity() {
             Tone.IDLE -> R.color.muted
         }
         binding.statusTitle.setTextColor(ContextCompat.getColor(this, color))
+        binding.connection.setPhase(state.phase)
+        refreshFacts()
     }
 
     private fun saveSettings(showToast: Boolean): KonnevaSettings? {
@@ -165,17 +209,24 @@ class MainActivity : AppCompatActivity() {
         )
         settingsStore.save(settings, newPassword.takeIf { it.isNotBlank() })
         binding.password.setText("")
-        binding.password.hint = if (settingsStore.hasPassword()) {
+        binding.passwordLayout.hint = if (settingsStore.hasPassword()) {
             "Saved password — leave blank to keep"
         } else {
             "Password"
         }
-        if (showToast) toast("Saved.")
+        if (showToast) {
+            toast("Saved.")
+            binding.tabs.check(R.id.tabStatus)
+            refreshFacts()
+        }
         return settings
     }
 
     private fun requestPermissionsThenStart(loginNow: Boolean) {
-        if (saveSettings(showToast = false) == null) return
+        if (saveSettings(showToast = false) == null) {
+            binding.tabs.check(R.id.tabSettings)
+            return
+        }
         pendingLogin = loginNow
         pendingStart = true
         val missing = requiredPermissions().filterNot(::hasPermission)
@@ -195,6 +246,8 @@ class MainActivity : AppCompatActivity() {
             if (loginNow) KonnevaService.ACTION_LOGIN_NOW else null,
         )
         updateToggle()
+        binding.tabs.check(R.id.tabStatus)
+        refreshFacts()
         toast(if (loginNow) "Login attempt requested." else "Monitoring started.")
     }
 

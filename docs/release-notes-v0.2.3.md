@@ -33,7 +33,7 @@ SHA-256 before running; expect SmartScreen because the build is unsigned.
 | `Konneva_0.2.3_amd64.deb` | `359f141f3e64b969c1dc5fce91881ee0bd58b1ef2768d87e45e72a2f2135f9c0` |
 | `Konneva-0.2.3-1.x86_64.rpm` | `eff73b0d61a2b0a1e92772bc150ded781a1128abfda9fec127858e616ea6ab70` |
 | `konneva-0.2.3-1-x86_64.pkg.tar.zst` | `8cb0c983dca887c95b3b34b7b85df199ec282047961cb411f3296081c17c7cdf` |
-| `Konneva-0.2.3-android.apk` | `ea031fdaee75e48df5ef15e733ff8d39664153e8c7d64294e63d1e024ee554c1` |
+| `Konneva-0.2.3-android.apk` | `2643091b8754366155299581c2e57917a9c620ba929ada2b42b703d20d9b4f96` |
 | `UNSIGNED-PILOT.txt` | `104e33476de3abdb3964bb95f12f824ac196e7f6e1ca9ea7fa292fe4e011e268` |
 
 Windows PowerShell:
@@ -83,6 +83,10 @@ Wi-Fi, and sends one login only when the portal asks.
 Requires Android 8+. The APK is signed with the project’s local pilot key,
 not a Play Store key. Keep the signing key if you want to update an installed
 copy later.
+
+The app opens on a **Status** tab with a live connection diagram, the current
+SSID/IPv4/gateway, and Start/Stop plus **Log in now**. Portal details and the
+saved password live on the **Settings** tab, so the status view stays readable.
 
 ## Testing the update notice
 

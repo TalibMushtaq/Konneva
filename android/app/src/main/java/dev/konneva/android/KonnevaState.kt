@@ -6,10 +6,13 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class Tone { IDLE, OK, BUSY, WARN, ERROR }
 
+enum class Phase { OFF, CONNECTED, BUSY, AUTH, ERROR, LOCK }
+
 data class UiState(
-    val title: String = "Starting…",
-    val detail: String = "Konneva has not checked the network yet.",
+    val title: String = "Not monitoring",
+    val detail: String = "Save your login and tap Start.",
     val tone: Tone = Tone.IDLE,
+    val phase: Phase = Phase.OFF,
 )
 
 /**
@@ -20,7 +23,7 @@ object KonnevaState {
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    fun update(title: String, detail: String, tone: Tone) {
-        _state.value = UiState(title, detail, tone)
+    fun update(title: String, detail: String, tone: Tone, phase: Phase) {
+        _state.value = UiState(title, detail, tone, phase)
     }
 }

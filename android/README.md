@@ -50,6 +50,9 @@ Or transfer the APK, allow installs from the browser/file manager, and open it.
 ## How it runs
 
 - A foreground service (`KonnevaService`) owns monitoring.
+- The app opens on a **Status** tab: an animated diagram, the current
+  SSID/IPv4/gateway, the resolved portal address, Start/Stop and **Log in now**.
+  Wi-Fi and login fields are on the **Settings** tab.
 - A compact ongoing notification shows the state and has **Log in now** and
   **Open** actions.
 - A `ConnectivityManager` callback triggers an immediate check; a five-minute

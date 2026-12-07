@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Android status/settings split and connection diagram
+**What changed:** Split the Android screen into **Status** and **Settings** tabs. Status shows an animated This PC → Wi-Fi → Firewall → Internet diagram, the live SSID/IPv4/gateway/portal values, Start/Stop and **Log in now**; the form moved to Settings with a saved-password hint. Applied system-bar and cutout insets so the header no longer runs under the status bar, bumped the APK version code to 2, and rebuilt/signed the pilot APK.
+**Why:** The single long form hid the current state, gave no feedback while checking, and overlapped the system bars. The owner asked for the desktop-style feedback and a real status view.
+**Impact:** Same background behavior and permissions; only the UI layout changed. The release asset checksum changed and the site picks up the new asset automatically.
+**Follow-ups:** Verify the new layout on a physical phone and confirm the diagram in busy/error states against the real portal.
+
 ## [2026-12-07] - Android Kotlin pilot and completed Windows checklist
 **What changed:** Added `android/`, a Kotlin Android 8+ app using a foreground service, network callback, five-minute fallback checks, an ongoing notification with **Log in now** / **Open** actions, AndroidKeyStore-encrypted credentials, and the same one-login/cooldown/hourly-cap guards as desktop. Built and signed a minified release APK and attached `Konneva-0.2.3-android.apk` to the release, with direct download/install instructions on the website. Updated the website to show the Android card and README/support/device logs. Marked the Windows 11 checklist (install, SmartScreen, tray, keyring, autostart, uninstall, login) complete based on the owner’s hardware run.
 **Why:** The owner asked for an efficient Android version that lives in the background with a small notification-bar widget, and confirmed the Windows checklist is working.

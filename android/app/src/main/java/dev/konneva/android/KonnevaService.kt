@@ -54,7 +54,8 @@ class KonnevaService : Service() {
         portalClient = PortalClient()
         notifications = NotificationHelper(this)
 
-        val initial = UiState("Starting…", "Preparing Wi-Fi monitoring.", Tone.IDLE)
+        val initial = UiState("Starting…", "Preparing Wi-Fi monitoring.", Tone.BUSY, Phase.BUSY)
+        KonnevaState.update(initial.title, initial.detail, initial.tone, initial.phase)
         ServiceCompat.startForeground(
             this,
             NotificationHelper.NOTIFICATION_ID,
@@ -97,7 +98,7 @@ class KonnevaService : Service() {
             }
         }
         scope.cancel()
-        KonnevaState.update("Stopped", "Monitoring is off.", Tone.IDLE)
+        KonnevaState.update("Stopped", "Monitoring is off.", Tone.IDLE, Phase.OFF)
         super.onDestroy()
     }
 
@@ -271,10 +272,30 @@ class KonnevaService : Service() {
         return true
     }
 
-    private fun publish(title: String, detail: String, tone: Tone) {
-        val state = UiState(title, detail, tone)
-        KonnevaState.update(title, detail, tone)
+    private fun publish(
+        title: String,
+        detail: String,
+        tone: Tone,
+        phase: Phase = phaseFor(title, tone),
+    ) {
+        val state = UiState(title, detail, tone, phase)
+        KonnevaState.update(title, detail, tone, phase)
         notifications.update(state)
+    }
+
+    private fun phaseFor(title: String, tone: Tone): Phase {
+        val text = title.lowercase()
+        return when {
+            "connected" in text -> Phase.CONNECTED
+            "signing" in text || "checking" in text || "starting" in text -> Phase.BUSY
+            "paused" in text -> Phase.LOCK
+            "rejected" in text || "limit" in text || "blocked" in text ||
+                "attention" in text || "no internet" in text -> Phase.ERROR
+            "login required" in text || "different network" in text ||
+                "wi-fi name" in text || "login" in text -> Phase.AUTH
+            tone == Tone.ERROR -> Phase.ERROR
+            else -> Phase.OFF
+        }
     }
 
     private fun registerNetworkCallback() {
