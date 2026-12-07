@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 7 — packaging and release automation are prepared, but no public signed release has been published yet. Windows signing is still undecided, so CI can produce only a clearly labelled unsigned pilot; the `.deb`/`.rpm` build on GitHub runners but have not been installed on Ubuntu/Fedora hardware.** Live login/recovery, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy. The UI is implemented; a manual screen-reader and 125% scaling pass remain. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match.
+**Status: Phase 7 — packaging and release automation are prepared, and Windows signing is set to an OV code-signing certificate, but the certificate is not purchased and no public signed release has been published. CI can currently produce only a clearly labelled unsigned pilot; the `.deb`/`.rpm` build on GitHub runners but have not been installed on Ubuntu/Fedora hardware.** Live login/recovery, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy. The UI is implemented; a manual screen-reader and 125% scaling pass remain. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match.
 
 ## What v1 will do
 
@@ -130,7 +130,7 @@ Because other students will install Konneva, a public release will need:
 - SHA-256 checksums and install/uninstall docs;
 - a support matrix that lists only tested OS/desktop/provider combinations.
 
-Releases will be hosted on **GitHub Releases**, with an **AUR** package for Arch. Windows signing is deliberately deferred until a certificate/Azure decision. See [`docs/install.md`](docs/install.md), [`docs/uninstall.md`](docs/uninstall.md), [`docs/support-matrix.md`](docs/support-matrix.md), [`docs/release-process.md`](docs/release-process.md) and [`packaging/windows/README.md`](packaging/windows/README.md).
+Releases will be hosted on **GitHub Releases**, with an **AUR** package for Arch. Windows signing uses an **OV code-signing certificate** (chosen, not yet purchased). See [`docs/install.md`](docs/install.md), [`docs/uninstall.md`](docs/uninstall.md), [`docs/support-matrix.md`](docs/support-matrix.md), [`docs/release-process.md`](docs/release-process.md), [`packaging/windows/OV-CERTIFICATE.md`](packaging/windows/OV-CERTIFICATE.md) and [`packaging/windows/README.md`](packaging/windows/README.md).
 
 ## License
 

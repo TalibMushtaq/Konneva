@@ -23,18 +23,23 @@ Release. Publishing is a manual decision after signing and clean-machine testing
 
 ## Signing
 
-Windows build:
+Windows builds use an **OV code-signing certificate** (decision recorded
+2026-12-07). The certificate is not purchased yet. OV requires organization
+identity validation and a hardware token/HSM; confirm the applicant qualifies
+before paying.
 
-1. Configure repository secrets `WINDOWS_CERTIFICATE_BASE64` and
-   `WINDOWS_CERTIFICATE_PASSWORD` (PFX base64 + password), or use a hardware
-   token outside CI.
-2. The workflow runs `tauri build --no-bundle`, signs
-   `target/release/konneva.exe`, bundles NSIS, then signs the installer.
-3. Verify both with `signtool verify /pa`.
-4. Record the signing identity and SmartScreen result in the release notes.
+Signing paths:
 
-If no certificate is configured, the workflow emits a warning and produces an
-**unsigned pilot**. Do not publish it as the final release.
+1. **Hardware token on a dedicated Windows signing machine** — most likely for
+   OV. Sign the executable before NSIS bundling, then the installer; verify both.
+2. **CA cloud HSM/CI signing** — use the CA's command/credentials in CI and keep
+   the private key out of the repo.
+3. **Temporary unsigned pilot** — clearly labelled, checksum-published, limited
+   distribution, never presented as the final release.
+
+See `packaging/windows/OV-CERTIFICATE.md`. The current workflow's PFX hook only
+applies if the CA provides an exportable PFX; do not claim OV signing if the
+artifact was not signed and verified.
 
 Linux packages are not GPG-signed yet; publish SHA-256 checksums and say so.
 

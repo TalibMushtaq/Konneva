@@ -30,19 +30,23 @@ certificate is configured yet.
 ## Signing
 
 Because other students will install Konneva, unsigned builds are not acceptable
-for a public release. **The signing path is still open until a certificate or
-Azure eligibility is confirmed.**
+for a public release. **Decision: OV code-signing certificate.** Procurement and
+the token/cloud-HSM choice are still pending.
 
 | Option | Status |
 |---|---|
-| Azure Artifact Signing | Eligibility not checked; individual eligibility is limited |
-| OV certificate | Not purchased |
+| Azure Artifact Signing | Not pursued |
+| **OV certificate** | **Chosen; not purchased** |
 | EV certificate | Not planned for v1 |
 | Unsigned pilot | Prepared by CI, clearly labelled, not published as final |
 
-The release workflow signs the executable **before** NSIS bundling and signs the
-installer afterwards when `WINDOWS_CERTIFICATE_BASE64` and
-`WINDOWS_CERTIFICATE_PASSWORD` secrets exist. Never commit certificates or keys.
+See [`OV-CERTIFICATE.md`](OV-CERTIFICATE.md) for applicant requirements,
+hardware-token/cloud-HSM options, signing and verification commands, and the
+release-note fields. The release workflow signs the executable **before** NSIS
+bundling and the installer afterwards when `WINDOWS_CERTIFICATE_BASE64` and
+`WINDOWS_CERTIFICATE_PASSWORD` secrets exist. Most OV tokens are not exportable,
+so a hardware-token signing machine or CA cloud signing is the likely path.
+Never commit certificates or keys.
 
 ## References
 

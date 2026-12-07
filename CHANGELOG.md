@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Choose OV code-signing certificate
+**What changed:** Recorded the Windows signing decision as an **OV code-signing certificate** in `docs/decisions.md`, the todo, README, support matrix, install/release docs and packaging notes. Added `packaging/windows/OV-CERTIFICATE.md` covering applicant/organization validation, hardware-token vs. cloud-HSM signing, executable + installer signing, timestamping, verification and release-note fields.
+**Why:** Other students will install Konneva; an unsigned public release is not acceptable, and the owner chose OV over Azure Artifact Signing, EV and an unsigned pilot.
+**Impact:** The release workflow keeps its PFX hook and unsigned-pilot warning. OV procurement is not started; no certificate, signed artifact or public release exists yet. Most OV certificates use non-exportable hardware tokens, so the likely path is signing on a dedicated Windows machine or using the CA's cloud HSM.
+**Follow-ups:** Confirm the legal applicant qualifies for OV, choose a CA/budget/lead time and token-vs-cloud path, sign and verify both binaries, then test SmartScreen on clean Windows 11.
+
 ## [2026-12-07] - Phase 7 packaging and release automation
 **What changed:** Configured the Tauri bundle for per-user NSIS, WebView2 bootstrapper, deb/rpm dependency names, license metadata, and disabled updater artifacts. Added an AUR `PKGBUILD`/`.SRCINFO`, a Fedora/Ubuntu/Windows release workflow, a signing-ready PowerShell script, `scripts/checksums.sh`, and install/uninstall/support-matrix/release-process/release-notes docs. Updated packaging READMEs and the support matrix with explicit pending hardware/package tests.
 **Why:** Other students will install Konneva, so the project needs repeatable artifacts, checksums, signing hooks and honest documentation even when a certificate is not yet available.

@@ -41,7 +41,9 @@ See `docs/support-matrix.md`. Only list combinations actually tested this cycle.
 See `docs/install.md` and `docs/uninstall.md`.
 
 ## Signing
-- Signing status: unsigned pilot / signed with <identity>.
+- Signing status: **OV code-signing certificate** / unsigned pilot.
+- Certificate subject, serial/thumbprint, validity, timestamp authority and
+  `signtool verify /pa` result (both executable and installer).
 - If unsigned: limited distribution, replacement date <date>, do not call this
   the final public release.
 

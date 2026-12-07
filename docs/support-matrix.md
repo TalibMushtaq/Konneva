@@ -21,8 +21,9 @@
 
 ## Signing
 
-- Windows: **unsigned pilot only** until Azure Artifact Signing/OV certificate
-  is configured. Do not describe an unsigned build as the final release.
+- Windows: **OV code-signing certificate chosen**; not purchased yet. Until it
+  is installed, builds are unsigned pilots and must not be presented as the
+  final release.
 - Linux packages: repository packages are not GPG-signed yet; SHA-256 checksums
   are published with the artifacts.
 
