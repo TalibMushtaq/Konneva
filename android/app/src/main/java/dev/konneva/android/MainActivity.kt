@@ -200,8 +200,18 @@ class MainActivity : AppCompatActivity() {
             return null
         }
 
+        // If the user typed a band variant, store the network name that is
+        // actually connected so the next launch is exact and the UI agrees.
+        val currentSsid = (NetworkReader(this).read() as? NetworkState.Wifi)?.snapshot?.ssid
+        val storedSsid = if (currentSsid != null && SsidMatcher.matches(ssid, currentSsid)) {
+            currentSsid
+        } else {
+            ssid
+        }
+        binding.ssid.setText(storedSsid)
+
         val settings = KonnevaSettings(
-            ssid = ssid,
+            ssid = storedSsid,
             portalHost = host,
             portalPort = port,
             username = username,

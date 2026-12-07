@@ -166,7 +166,7 @@ class KonnevaService : Service() {
                         )
                         return
                     }
-                    if (!ssidMatches(settings.ssid, ssid)) {
+                    if (!SsidMatcher.matches(settings.ssid, ssid)) {
                         publish("Different network", "Connected to $ssid, not ${settings.ssid}.", Tone.WARN)
                         return
                     }
@@ -214,28 +214,6 @@ class KonnevaService : Service() {
         lastPresenceMs = now
         presenceActive = active
         PresenceReporter.report(settingsStore.installId(), BuildConfig.VERSION_NAME, active)
-    }
-
-    private fun ssidMatches(configured: String, current: String): Boolean {
-        if (configured.trim().equals(current.trim(), ignoreCase = true)) return true
-        val expected = ssidBase(configured)
-        val actual = ssidBase(current)
-        return expected.isNotEmpty() && expected == actual && expected.length >= 4
-    }
-
-    private fun ssidBase(value: String): String {
-        var text = value.trim().lowercase()
-        text = text.replace(Regex("\\([^)]*\\)\\s*$"), "")
-        text = text
-            .replace("2.4 ghz", "2.4g")
-            .replace("5 ghz", "5g")
-            .replace("2.4ghz", "2.4g")
-            .replace("5ghz", "5g")
-        val tokens = Regex("[a-z0-9.]+").findAll(text).map { it.value }.toMutableList()
-        while (tokens.lastOrNull() in setOf("5g", "2g", "2.4g", "ghz")) {
-            tokens.removeAt(tokens.size - 1)
-        }
-        return tokens.joinToString(" ")
     }
 
     private suspend fun attemptLogin(

@@ -59,6 +59,9 @@
 | 2026-12-07 | Omarchy package install/launch | Omarchy/Arch host | `sudo pacman -U konneva-0.2.3-1-x86_64.pkg.tar.zst`; launch `/usr/bin/konneva` | PASS (installed; widget opened, Wi-Fi connected; package is unsigned) |
 | 2026-12-07 | Website deployment | Vercel custom domain | https://konneva.dartalib.tech | PASS (live; v0.2.3, Windows and Omarchy direct links render; archive links resolve) |
 | 2026-12-07 | Android emulator smoke test | Android 17 x86_64 emulator | Install release APK, grant permissions, save login, start service | PASS (UI, foreground service, “Connected” state and ongoing notification with Log in now/Open actions; no real portal login) |
+| 2026-12-08 | Android v1.0.0 UI and SSID variants | Android 17 x86_64 emulator | Install signed 1.0.0 APK; check version/author, presence toggle; save “AndroidWifi 5G” while connected to “AndroidWifi” | PASS (v1.0.0 + author shown; count toggle present; band variant matched and saved name normalized to “AndroidWifi”) |
+| 2026-12-08 | Presence API contract | Local Next.js + mock Upstash pipeline | POST two install IDs, read stats, deactivate one | PASS (active/device/today counts update; active removal works; unconfigured mode hides the counter) |
+| 2026-12-08 | v1.0.0 build and package | GitHub Actions + Omarchy/Arch host | Tag `v1.0.0`; Windows NSIS, `.deb`, `.rpm`; local `makepkg` | PASS (workflow and checksums green; `konneva-1.0.0-1-x86_64.pkg.tar.zst` built) |
 
 ## Test matrix
 
