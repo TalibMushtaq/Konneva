@@ -3,7 +3,7 @@
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [2026-12-08] - Konneva v1.0.0
-**What changed:** Bumped the desktop, UI, Android, Omarchy package, website fallback and update manifest to `1.0.0`; Android version code is now `3`. Published the v1.0.0 release with Windows, Omarchy/Arch, Android and checksum assets and refreshed the README, install guide, support matrix, device/testing logs and release notes.
+**What changed:** Bumped the desktop, UI, Android, Omarchy package, website fallback and update manifest to `1.0.0`; Android version code is now `3`, and the portal request user agent reports `1.0.0`. Published the v1.0.0 release with Windows, Omarchy/Arch, Android and checksum assets and refreshed the README, install guide, support matrix, device/testing logs and release notes.
 **Why:** The owner asked for the first official public version after the Windows, Omarchy and Android builds were working.
 **Impact:** v1.0.0 is the current download on the website and GitHub. The Windows installer remains unsigned and still triggers SmartScreen; the Android APK remains a sideloaded pilot signed with the local pilot key.
 **Follow-ups:** Record a physical Android portal login, complete the screen-reader pass, and sign the Windows build when a certificate is available.
