@@ -22,9 +22,8 @@
 ## Signing
 
 - Windows: **unsigned pilot** for the first distribution (limited, labelled,
-  checksum-published; replace by 2027-03-31 or when the OV certificate is
-  issued). OV code signing remains the replacement path. See
-  `docs/unsigned-pilot.md`.
+  checksum-published; review by 2027-03-31). Signing is deferred because there
+  is no budget. See `docs/unsigned-pilot.md`.
 - Linux packages: repository packages are not GPG-signed yet; SHA-256 checksums
   are published with the artifacts.
 

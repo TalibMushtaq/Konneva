@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Signing deferred; pilot continues
+**What changed:** Recorded that OV code signing is **deferred because there is no budget**. The unsigned pilot remains the first distribution, with a 2027-03-31 review and a future funding/signing decision. Updated decisions, README, support matrix, pilot/OV docs, install/release docs and todo.
+**Why:** The owner has no budget for a certificate/identity validation; the project still needs a limited, clearly labelled test release.
+**Impact:** No signed Windows release is claimed or planned until funding exists. The release workflow continues to produce labelled unsigned pilots and SHA-256 checksums; OV guidance remains for a future funded path.
+**Follow-ups:** Keep the pilot limited, complete the SmartScreen/install tests, and revisit signing at the 2027-03-31 review or when funding is available.
+
 ## [2026-12-07] - First Windows release: unsigned pilot
 **What changed:** Superseded the immediate OV signing decision with an **unsigned pilot** for the first Windows distribution. Added `docs/unsigned-pilot.md` (scope, limited distribution, SmartScreen/checksum rules, replacement date 2027-03-31), updated decisions/install/support/release/packaging docs, and made the release workflow write `UNSIGNED-PILOT.txt` into the NSIS artifact. OV code signing remains the documented replacement path.
 **Why:** The OV certificate is not purchased yet, and presenting an unsigned build as a normal public release would hide the SmartScreen/antivirus risk from students.

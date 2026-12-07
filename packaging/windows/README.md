@@ -1,10 +1,9 @@
 # Windows packaging
 
-**Status: the first Windows distribution is an unsigned pilot; OV code signing
-remains the replacement path.** The certificate is not purchased. This is a
-deliberate, limited pilot: labelled artifacts, SHA-256 checksums, SmartScreen
-expectations and a replacement date of 2027-03-31. No public signed release has
-been published.
+**Status: the first Windows distribution is an unsigned pilot; signing is
+deferred because there is no budget.** This is a deliberate, limited pilot:
+labelled artifacts, SHA-256 checksums, SmartScreen expectations and a review
+date of 2027-03-31. No public signed release has been published.
 
 ## Target
 

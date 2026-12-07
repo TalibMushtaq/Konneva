@@ -19,8 +19,9 @@ labelled pilot lets a small group test the app while the certificate is procured
   running the installer.
 - **SmartScreen warning is expected.** Document what appears; do not tell users
   to disable SmartScreen.
-- **Replacement date: 2027-03-31**, or sooner if the OV certificate is issued.
-  At that point the pilot is withdrawn and replaced by a signed build.
+- **Review date: 2027-03-31.** OV signing is deferred because there is no
+  budget, so replacement depends on future funding; the pilot remains limited
+  and clearly labelled until then.
 - **No auto-update.** Testers reinstall manually after verifying the new hash.
 - **No claim of full support.** The support matrix still lists only tested
   platforms/providers.
@@ -51,7 +52,12 @@ Keep the feature set frozen during the pilot; only security/crash fixes.
 
 ## Replacement plan
 
-1. Confirm OV applicant/CA/budget.
+OV signing is **deferred because there is no budget**. At the 2027-03-31 review,
+choose a funded path (OV, a free open-source signing programme, or another
+option). If none is available, keep the pilot limited and labelled rather than
+presenting it as the final release.
+
+1. Confirm funding and the signing path.
 2. Sign the executable and installer; timestamp.
 3. Verify both with `signtool verify /pa`.
 4. Test SmartScreen on clean Windows 11.
