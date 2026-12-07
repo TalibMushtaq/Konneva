@@ -37,6 +37,9 @@ export const api = {
   retryKeyring: () => invoke<KeyringStatus>("retry_keyring"),
   openPortal: (profileId: string) => invoke<void>("open_portal", { profileId }),
   quit: () => invoke<void>("quit"),
+  setWindowMode: (expanded: boolean) =>
+    invoke<void>("set_window_mode", { expanded }),
+  hideWindow: () => invoke<void>("hide_window"),
 };
 
 export const events = {
@@ -46,4 +49,6 @@ export const events = {
     listen<string>("konneva://notification", (event) => handler(event.payload)),
   onNavigate: (handler: (screen: string) => void) =>
     listen<string>("konneva://navigate", (event) => handler(event.payload)),
+  onExpand: (handler: (expanded: boolean) => void) =>
+    listen<boolean>("konneva://expand", (event) => handler(event.payload)),
 };

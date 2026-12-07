@@ -21,6 +21,9 @@
    is the replacement path; see [`unsigned-pilot.md`](unsigned-pilot.md).
 6. Start at login is opt-in in Konneva → Settings (or the setup wizard); the
    installer does not add a startup entry by itself.
+7. On first launch Konneva opens as a compact widget at the bottom-right of the
+   work area, above the taskbar. Use the expand icon for the dashboard and the
+   chevron to hide it to the tray.
 
 Uninstall from **Settings → Apps → Konneva**. If you enabled “Start at login”,
 turn it off in Konneva first so the HKCU Run value is removed; otherwise remove
@@ -45,9 +48,34 @@ makepkg -si
 The package installs `/usr/bin/konneva`, `/usr/share/applications/konneva.desktop`
 and the hicolor icons. Runtime dependencies: WebKitGTK 4.1, GTK 3, librsvg.
 
-`konneva` opens the dashboard; `konneva --autostart` starts minimized to the
+`konneva` opens the compact widget; the expand button opens the dashboard and
+the chevron hides it to the tray. `konneva --autostart` starts minimized to the
 tray. If your Hyprland session does not honour XDG autostart, add the snippet
 shown in Help (`exec-once = /usr/bin/konneva --autostart`).
+
+### Hyprland / Omarchy widget placement
+
+Wayland does not let an application place its own window, and Hyprland tiles a
+frameless window unless it is told to float. On launch Konneva adds a
+**session-only** Hyprland rule so the widget opens floating at the bottom-right
+of the focused monitor. The rule disappears when Hyprland restarts; it does not
+edit your config files. Set `KONNEVA_DISABLE_HYPRLAND_RULE=1` to opt out.
+
+To make the rule permanent (and survive a compositor restart), add this to
+`~/.config/hypr/hyprland.lua`:
+
+```lua
+hl.window_rule({
+  match = { class = "^(konneva)$" },
+  float = true,
+  size = { "392", "480" },
+  move = { "(monitor_w-window_w-16)", "(monitor_h-window_h-16)" },
+})
+```
+
+On GNOME/KDE the window opens as a normal window; the tray and dashboard still
+work, but always-on-top and exact bottom-right placement are compositor
+decisions.
 
 ## Ubuntu LTS
 

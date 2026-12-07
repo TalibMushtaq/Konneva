@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   retryKeyring: vi.fn(),
   openPortal: vi.fn(),
   quit: vi.fn(),
+  setWindowMode: vi.fn(),
+  hideWindow: vi.fn(),
 }));
 
 vi.mock("../api", () => ({
@@ -32,6 +34,7 @@ vi.mock("../api", () => ({
     onStatus: vi.fn(() => Promise.resolve(() => {})),
     onNotification: vi.fn(() => Promise.resolve(() => {})),
     onNavigate: vi.fn(() => Promise.resolve(() => {})),
+    onExpand: vi.fn(() => Promise.resolve(() => {})),
   },
 }));
 
@@ -124,7 +127,7 @@ describe("App", () => {
     render(<App />);
 
     expect(
-      await screen.findByText("The portal rejected the credentials"),
+      await screen.findByText(/will not retry automatically/i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/hunter2/)).toBeNull();
   });

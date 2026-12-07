@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 7 — the first Windows distribution is an unsigned pilot, published as a GitHub pre-release at https://github.com/TalibMushtaq/Konneva/releases/tag/v0.1.0 with SHA-256 checksums. Signing is deferred because there is no budget; review by 2027-03-31. The `.deb`/`.rpm` install in Ubuntu/Fedora containers, but GUI/tray/login are not tested; Windows has not been installed or launched.** Live login/recovery, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy. The UI is implemented; a manual screen-reader and 125% scaling pass remain. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match.
+**Status: Phase 7 — the first Windows distribution is an unsigned pilot, published as a GitHub pre-release at https://github.com/TalibMushtaq/Konneva/releases/tag/v0.1.0 with SHA-256 checksums. Signing is deferred because there is no budget; review by 2027-03-31. The `.deb`/`.rpm` install in Ubuntu/Fedora containers, but GUI/tray/login are not tested; Windows has not been installed or launched.** Live login/recovery, wrong-password handling, Wi-Fi reconnect and app restart are verified on Omarchy. The compact widget and expanded dashboard are verified at 125% scale; a manual screen-reader pass remains. The portal’s generic invalid-credential response is verified live; maximum-login-limit and user-agent checks still need controlled confirmation, and the college plan has no data/usage-limit response. The campus gateway changes per connection, so new profiles use the current private gateway while still requiring the SSID match.
 
 ## What v1 will do
 
@@ -12,7 +12,9 @@ Konneva is a small, always-resident desktop app that keeps you signed in to capt
 - Support **Sophos** as the first captive-portal provider.
 - Store credentials in the OS keyring (Windows Credential Manager / Linux Secret Service), with an in-memory “this session only” fallback.
 - Detect Wi-Fi changes, probe connectivity, authenticate through a guarded HTTP client, and recover after legitimate reconnect or session expiry.
-- Run from the system tray, with optional start at login and a lazy dashboard window.
+- Live in the system tray as a compact, frameless widget that opens above the
+  taskbar; expand it into the full dashboard or hide it with one click. Start at
+  login is optional.
 - Be distributed to other students, so releases need signing, checksums, install docs and an honest support matrix.
 
 ## What v1 will not do
@@ -29,7 +31,7 @@ This is deliberately stricter than “it builds”:
 
 | Platform / desktop | Status |
 |---|---|
-| Omarchy 4.5 / Hyprland | Live login/recovery/reconnect/tray/keyring/autostart/UI verified on a dev build |
+| Omarchy 4.5 / Hyprland | Live login/recovery/reconnect/tray/keyring/autostart/UI verified on a dev build; compact widget verified at 125% scale |
 | Ubuntu LTS / GNOME | `.deb` install/remove verified in an Ubuntu 24.04 container; GUI/tray/login pending |
 | Fedora / GNOME | `.rpm` install/remove verified in a Fedora container; GUI/tray/login pending |
 | Arch + GNOME/KDE | Package/desktop/tray tests pending |
@@ -59,6 +61,7 @@ src-tauri/src/                Shell: supervisor, tray, config, autostart, IPC
 src-tauri/crates/             Core, provider, network, vault and testkit crates
 ui/                           Vite + React + TypeScript dashboard
 assets/branding/              App icon source files
+docs/design/                  Original widget mockup (not shipped)
 docs/protocol-sophos.md       Phase 0 protocol document (draft)
 docs/phase-0/                 Capture guide and Phase 0 checklist
 docs/fixtures/sophos/         Sanitized and synthetic fixtures
@@ -115,7 +118,7 @@ See [`docs/keyring.md`](docs/keyring.md) for the backend names, diagnostics, ses
 
 ## Development
 
-The stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The Tauri app package and Rust workspace live in `src-tauri/`; the dashboard is `ui/`. Verified tool versions and platform prerequisites are in [`docs/toolchain.md`](docs/toolchain.md). The window starts hidden and is shown from the tray; debug builds and first-run/no-tray cases show it. `--autostart` starts minimized. Closing the window hides it and leaves the supervisor running.
+The stack is **Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite**. The Tauri app package and Rust workspace live in `src-tauri/`; the dashboard is `ui/`. Verified tool versions and platform prerequisites are in [`docs/toolchain.md`](docs/toolchain.md). The window starts hidden and is shown from the tray; debug builds and first-run/no-tray cases show it. `--autostart` starts minimized. Closing the window hides it and leaves the supervisor running. On Hyprland a session-only rule makes the widget float at the bottom-right; see [`docs/install.md`](docs/install.md#hyprland--omarchy-widget-placement).
 
 On a fresh clone, run `npm --prefix ui ci && npm --prefix ui run build` before the Rust commands: the Tauri context embeds `ui/dist` at compile time.
 

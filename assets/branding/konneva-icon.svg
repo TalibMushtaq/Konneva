@@ -1,9 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <title>Konneva app icon</title>
-  <rect width="1024" height="1024" rx="224" fill="#101827"/>
-  <g fill="none" stroke="#EAF5F7" stroke-width="76" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="1024" height="1024" rx="224" fill="#0E1330"/>
+  <circle cx="512" cy="512" r="318" fill="none" stroke="#42D6C5" stroke-width="26"
+          stroke-dasharray="360 360" stroke-linecap="round" opacity="0.42"
+          transform="rotate(-48 512 512)"/>
+  <g fill="none" stroke="#F4FBFF" stroke-width="74" stroke-linecap="round" stroke-linejoin="round">
     <path d="M356 274 V750"/>
     <path d="M660 302 L420 512 L660 722"/>
   </g>
-  <path d="M682 512 H790" fill="none" stroke="#42D6C5" stroke-width="76" stroke-linecap="round"/>
+  <path d="M682 512 H760" fill="none" stroke="#42D6C5" stroke-width="74" stroke-linecap="round"/>
+  <circle cx="808" cy="512" r="46" fill="#2FD3A6"/>
+  <circle cx="808" cy="512" r="78" fill="none" stroke="#2FD3A6" stroke-width="12" opacity="0.28"/>
 </svg>

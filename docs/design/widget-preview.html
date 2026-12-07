@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sophos Auto Login – Gate widget</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#E9ECF4;--dot:#C9CFE0;--paper:#F7F8FC;--ink:#0E1330;--mute:#5E678C;--line:#CDD3E6;--soft:#ECEFF8;
+  --shadow:0 22px 44px -16px rgba(14,19,48,.35);
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0A0D20;--dot:#1B2142;--paper:#12173A;--ink:#E9ECFA;--mute:#9AA2C7;--line:#2A3160;--soft:#1A2048;--shadow:0 22px 44px -16px rgba(0,0,0,.7)}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0A0D20;--dot:#1B2142;--paper:#12173A;--ink:#E9ECFA;--mute:#9AA2C7;--line:#2A3160;--soft:#1A2048;--shadow:0 22px 44px -16px rgba(0,0,0,.7)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg) radial-gradient(var(--dot) 1.2px,transparent 1.3px) 0 0/22px 22px;color:var(--ink);font-family:"Instrument Sans",system-ui,"Segoe UI",sans-serif;font-size:14px;line-height:1.45;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--win);outline-offset:2px;border-radius:6px}
+.bar{height:34px;flex:none;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 16px;font-size:12.5px;color:var(--mute);background:var(--paper);border-bottom:1px solid var(--line)}
+.tray{display:flex;align-items:center;gap:7px;color:var(--ink)}
+.tray i{width:10px;height:10px;border-radius:3px;background:var(--win);transition:background .5s}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;gap:48px;flex-wrap:wrap;padding:28px 16px;overflow:auto}
+.picker{width:190px}
+.picker h2{font:600 13px "Instrument Sans";color:var(--mute);margin-bottom:8px}
+#pick{display:flex;flex-direction:column;gap:4px}
+.picker button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 10px;border-radius:8px;color:var(--mute)}
+.picker button i{width:16px;height:16px;border-radius:4px;flex:none}
+.picker button[aria-pressed=true]{background:var(--paper);color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+
+/* widget */
+.widget{--win:#0F8A5F;--fg:#fff;position:relative;width:min(360px,100%);border-radius:22px;background:var(--paper);box-shadow:var(--shadow);overflow:hidden;transition:width .3s}
+.widget[data-state=auth]{--win:#F2B01E;--fg:#1B1400}
+.widget[data-state=busy]{--win:#2455E8}
+.widget[data-state=off]{--win:#5D6B7C}
+.widget[data-state=err]{--win:#D93A2B}
+.widget[data-state=lock]{--win:#7B3FD1}
+.win{background:var(--win);color:var(--fg);padding:14px 18px 20px;transition:background .6s,color .4s}
+.hd{display:flex;align-items:center;gap:8px}
+.hd .nm{font-weight:600;font-size:13.5px;margin-right:auto;display:flex;align-items:center;gap:8px}
+.pdot{display:none;width:9px;height:9px;border-radius:50%;background:var(--fg);animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.hd .nm span{opacity:.75;font-weight:500}
+.ib{width:28px;height:28px;border-radius:8px;display:grid;place-items:center}
+.ib:hover{background:rgba(255,255,255,.18)}
+.widget[data-state=auth] .ib:hover{background:rgba(0,0,0,.1)}
+.ib svg{width:16px;height:16px}
+svg.map{display:block;width:100%;height:auto;margin:6px 0 4px;overflow:visible}
+.map text{font:500 10.5px "Instrument Sans",sans-serif;fill:var(--fg);opacity:.85;text-anchor:middle}
+.map .ln{stroke:var(--fg);stroke-width:3.5;stroke-linecap:round;fill:none;transition:opacity .4s}
+.map .ln.flow{stroke-dasharray:1 9;animation:dash .7s linear infinite}
+.map .ln.still{stroke-dasharray:1 9}
+.map .ln.dead{stroke-dasharray:1 12;opacity:.28}
+.map .ln.broken{stroke-dasharray:1 15;opacity:.6}
+@keyframes dash{to{stroke-dashoffset:-10}}
+.map .nd circle.c{fill:none;stroke:var(--fg);stroke-width:2;transition:fill .4s}
+.map .nd .ic{fill:none;stroke:var(--fg);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke .4s}
+.map .nd.lit circle.c{fill:var(--fg)}
+.map .nd.lit .ic{stroke:var(--win)}
+.map .nd:not(.lit){opacity:.6}
+.arm{transform-box:view-box;transform-origin:208px 118px;transition:transform .7s cubic-bezier(.5,0,.2,1)}
+.arm .b{stroke:var(--fg);stroke-width:7;stroke-linecap:round}
+.arm .s{stroke:var(--win);stroke-width:7;stroke-dasharray:5 7;stroke-dashoffset:2}
+.widget[data-state=ok] .arm{transform:rotate(78deg)}
+.widget[data-state=busy] .arm{animation:lift 2.6s ease-in-out infinite}
+.widget[data-state=err] .arm{animation:shake .5s 3 ease-in-out,none}
+.widget[data-state=err] .arm{animation:shake .45s ease-in-out infinite alternate}
+@keyframes lift{0%,52%{transform:rotate(0)}66%,90%{transform:rotate(78deg)}100%{transform:rotate(0)}}
+@keyframes shake{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+.lockb{transform-box:fill-box;transform-origin:50% 100%;animation:shake .35s ease-in-out infinite alternate}
+.wt h1{font:700 32px/1.05 "Bricolage Grotesque",sans-serif;font-variation-settings:"opsz" 72;letter-spacing:-.02em;margin-top:10px}
+.wt p{margin-top:6px;font-size:13.5px;opacity:.9;max-width:30ch}
+
+/* ticket */
+.ticket{position:relative;padding:20px 18px 6px}
+.ticket::before{content:"";position:absolute;left:18px;right:18px;top:0;border-top:2px dashed var(--line)}
+.ticket::after,.ticket i{content:"";position:absolute;top:-10px;width:20px;height:20px;border-radius:50%;background:var(--bg)}
+.ticket::after{left:-10px}.ticket i{right:-10px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.facts div{min-width:0}
+.facts dt{font-size:12px;color:var(--mute)}
+.facts dd{font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act{display:flex;align-items:center;gap:14px;margin-top:16px}
+.btn{height:44px;padding:0 18px;border-radius:12px;font-weight:600;background:var(--win);color:var(--fg);flex:1;text-align:left;display:flex;align-items:center;justify-content:space-between;transition:background .5s,filter .2s}
+.btn:hover{filter:brightness(1.08)}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn svg{width:18px;height:18px}
+.lnk{font-weight:600;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;padding:6px 2px}
+.lnk:hover{text-decoration-color:var(--win)}
+.lnk[disabled]{opacity:.4;cursor:default}
+.tabs{display:flex;gap:18px;margin-top:14px;padding:0 0 12px}
+.tabs button{padding:4px 0;color:var(--mute);font-weight:500;border-bottom:2px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--win);font-weight:600}
+.panel{display:none;padding:0 0 16px;max-height:230px;overflow:auto}
+.panel.on{display:block}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0}
+.row+.row{border-top:1px solid var(--line)}
+.row .t{flex:1;line-height:1.3}.row small{display:block;color:var(--mute);font-size:12px}
+.tg{width:40px;height:22px;border-radius:7px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:4px;background:#fff;transition:transform .2s}
+.tg[aria-checked=true]{background:var(--win)}.tg[aria-checked=true]::after{transform:translateX(18px)}
+.tag{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--soft);font-weight:600;color:var(--mute)}
+.log p{display:flex;gap:12px;font-size:12.5px;color:var(--mute);padding:5px 0}
+.log time{width:42px;flex:none;color:var(--ink);font-variant-numeric:tabular-nums}
+.add{width:100%;height:38px;margin-top:6px;border:1.5px dashed var(--line);border-radius:10px;color:var(--mute)}
+.add:hover{color:var(--ink);background:var(--soft)}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+
+.widget.pill{width:250px;border-radius:999px}
+.widget.pill .win{padding:9px 10px 9px 16px}
+.widget.pill :is(.map,.wt,.ticket){display:none}
+.widget.pill .pdot{display:block}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.25s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.map .ln.flow,.pdot,.lockb,.arm{animation:none!important}.map animate,.map animateMotion{display:none}}
+</style>
+</head>
+<body>
+<div class="bar"><span>Mon 7 Dec</span><span class="tray"><i></i><span id="trayTxt">Connected</span></span></div>
+<main class="stage">
+  <section class="picker" aria-label="Preview a state">
+    <h2>Preview a state</h2>
+    <div id="pick"></div>
+    <button id="themeBtn" style="margin-top:12px">Switch light or dark</button>
+  </section>
+
+  <article class="widget" id="w" data-state="ok" aria-label="Sophos Auto Login widget">
+    <div class="win" id="win">
+      <header class="hd">
+        <span class="pdot"></span>
+        <div class="nm"><b id="net">College Wi-Fi</b><span id="short">Connected</span></div>
+        <button class="ib" id="collapse" aria-label="Collapse to pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+      </header>
+
+      <svg class="map" viewBox="0 0 328 160" role="img" aria-label="Connection path: this PC, Wi-Fi, firewall, internet">
+        <g id="lines">
+          <line class="ln" id="l1" x1="58" y1="85" x2="98" y2="85"/>
+          <line class="ln" id="l2" x1="144" y1="85" x2="194" y2="85"/>
+          <line class="ln" id="l3" x1="222" y1="85" x2="270" y2="85"/>
+        </g>
+        <g class="nd" id="n1" transform="translate(34 85)"><circle class="c" r="19"/><g class="ic"><rect x="-8" y="-7" width="16" height="11" rx="1.800"/><path d="M-11 8h22"/></g></g>
+        <g class="nd" id="n2" transform="translate(120 85)"><circle class="c" r="19"/><g class="ic"><path d="M-10 -2a14 14 0 0120 0M-6 2.500a8.500 8.500 0 0112 0"/><circle cy="7" r="1.200"/></g></g>
+        <g class="nd" id="n4" transform="translate(294 85)"><circle class="c" r="19"/><g class="ic"><circle r="9"/><path d="M-9 0h18M0 -9c-6 5-6 13 0 18M0 -9c6 5 6 13 0 18"/></g></g>
+        <g class="nd" id="n3">
+          <rect x="198" y="116" width="20" height="9" rx="2" fill="var(--fg)"/>
+          <g class="arm"><line class="b" x1="208" y1="118" x2="208" y2="62"/><line class="s" x1="208" y1="118" x2="208" y2="62"/></g>
+          <circle cx="208" cy="118" r="3.500" fill="var(--win)"/>
+        </g>
+        <text x="34" y="148">This PC</text><text x="120" y="148">Wi-Fi</text><text x="208" y="148">Firewall</text><text x="294" y="148">Internet</text>
+        <g id="fx"></g>
+      </svg>
+
+      <div class="wt"><h1 id="title" aria-live="polite">Connected</h1><p id="sub">Internet is working.</p></div>
+    </div>
+
+    <div class="ticket"><i></i>
+      <dl class="facts" id="facts"></dl>
+      <div class="act">
+        <button class="btn" id="b1"><span id="b1t">Log in again</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="lnk" id="b2">Open portal</button>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button role="tab" aria-selected="false" data-p="p1">Networks</button>
+        <button role="tab" aria-selected="false" data-p="p2">Activity</button>
+        <button role="tab" aria-selected="false" data-p="p3">Settings</button>
+      </nav>
+      <section class="panel" id="p1">
+        <div class="row"><div class="t"><b>College Wi-Fi</b><small>Sophos · its own saved login</small></div><span class="tag">Active</span><button class="tg" role="switch" aria-checked="true" aria-label="Enable College Wi-Fi"></button></div>
+        <button class="add" data-toast="Pick the firewall type, then save this network’s login">Add network</button>
+        <p class="note">Each network keeps its own username and password in your system keyring.</p>
+      </section>
+      <section class="panel log" id="p2">
+        <p><time>09:42</time>Joined College Wi-Fi</p><p><time>09:42</time>Login page detected</p><p><time>09:42</time>Signed in</p><p><time>09:43</time>Internet check passed</p><p><time>11:15</time>Session expired, signed in again</p>
+      </section>
+      <section class="panel" id="p3">
+        <div class="row"><div class="t">Start with system</div><button class="tg" role="switch" aria-checked="true" aria-label="Start with system"></button></div>
+        <div class="row"><div class="t">Keep running in tray<small>Closing the widget won’t stop auto login</small></div><button class="tg" role="switch" aria-checked="true" aria-label="Keep running in tray"></button></div>
+        <div class="row"><div class="t">Notifications</div><button class="tg" role="switch" aria-checked="false" aria-label="Notifications"></button></div>
+        <div class="row"><div class="t">Check connection every<small>Minimum 60 seconds</small></div><span class="tag">60 s</span></div>
+      </section>
+    </div>
+  </article>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id);
+const FG='var(--fg)';
+const F=[["Network","COLLEGE_SSID"],["IP address","192.168.3.42"],["Gateway","192.168.3.1"],["Last sign-in","09:42"]];
+const S={
+ ok:{n:"Connected",t:"Connected",s:"Internet is working.",seg:["flow","flow","flow"],lit:[1,1,1,1],b1:"Log in again",b2:"Open portal",f:F,sw:"#0F8A5F"},
+ auth:{n:"Login required",t:"Login required",s:"College Wi-Fi is asking you to sign in.",seg:["flow","flow","dead"],lit:[1,1,1,0],b1:"Log in now",b2:"Open portal",f:[F[0],F[1],F[2],["Last sign-in","Yesterday"]],sw:"#F2B01E"},
+ busy:{n:"Signing in",t:"Signing in…",s:"Knocking on the firewall. Usually a few seconds.",seg:["flow","flow","dead"],lit:[1,1,1,0],b1:"Signing in…",b2:"Open portal",dis:1,f:[F[0],F[1],F[2],["Attempt","1 of 1"]],sw:"#2455E8"},
+ off:{n:"Not connected",t:"Not connected",s:"Looking for COLLEGE_SSID. Nothing is sent to other networks.",seg:["broken","dead","dead"],lit:[1,0,0,0],b1:"Check again",b2:"Open portal",dis2:1,f:[["Network","None"],["IP address","–"],["Gateway","–"],["Last sign-in","11:15"]],sw:"#5D6B7C"},
+ err:{n:"Login rejected",t:"Login rejected",s:"Username or password was refused. Retries are paused to protect your account.",seg:["flow","flow","dead"],lit:[1,1,1,0],b1:"Update login",b2:"Open portal",f:[F[0],["Auto retry","Paused"],F[2],F[3]],sw:"#D93A2B"},
+ lock:{n:"Keyring locked",t:"Keyring locked",s:"Unlock it in your keyring app, or enter your password each session.",seg:["still","dead","dead"],lit:[1,0,0,0],b1:"Ask each session",b2:"How to unlock",f:[F[0],["Keyring","Locked"],["Auto login","Paused"],F[3]],sw:"#7B3FD1"}
+};
+const ping=(cx,cy,r0,r1,dur,begin,kt,kv)=>`<circle cx="${cx}" cy="${cy}" fill="none" stroke="${FG}" stroke-width="2"><animate attributeName="r" values="${r0};${r0};${r1}" keyTimes="${kt||'0;0;1'}" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.9;0" keyTimes="${kt||'0;0;1'}" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></circle>`;
+const FX={
+ ok:()=>[0,-1.1].map(b=>`<circle r="4.500" fill="${FG}"><animateMotion dur="2.2s" begin="${b}s" repeatCount="indefinite" path="M34,85 L294,85"/></circle>`).join(""),
+ auth:()=>`<circle r="4.500" fill="${FG}"><animateMotion dur="2.6s" repeatCount="indefinite" path="M34,85 L190,85" keyPoints="0;1;1" keyTimes="0;.6;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;.2;0" keyTimes="0;.1;.6;.75;1" dur="2.6s" repeatCount="indefinite"/></circle>`+ping(208,85,6,26,2.6,0,"0;.6;1"),
+ busy:()=>`<g><circle r="4.500" fill="${FG}"/><rect x="3" y="-1.200" width="8" height="2.400" rx="1" fill="${FG}"/><animateMotion dur="2.6s" repeatCount="indefinite" path="M120,85 L192,85" keyPoints="0;1;1" keyTimes="0;.45;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.08;.45;.5;1" dur="2.6s" repeatCount="indefinite"/></g>`+ping(208,85,6,28,2.6,0,"0;.45;1"),
+ off:()=>ping(120,85,19,40,2.4,0)+ping(120,85,19,40,2.4,1.2),
+ err:()=>`<circle r="4.500" fill="${FG}"><animateMotion dur="2.6s" repeatCount="indefinite" path="M34,85 L192,85 L110,85"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.1;.9;1" dur="2.6s" repeatCount="indefinite"/></circle><g transform="translate(208 36)"><circle r="11" fill="${FG}"/><path d="M-4 -4l8 8M4 -4l-8 8" stroke="var(--win)" stroke-width="2.200" stroke-linecap="round"/></g>`,
+ lock:()=>`<g transform="translate(46 62)"><g class="lockb"><rect x="-8" y="-1" width="16" height="12" rx="2.500" fill="${FG}"/><path d="M-4.500 -1v-3.500a4.500 4.500 0 019 0V-1" fill="none" stroke="${FG}" stroke-width="2.200"/></g></g>`
+};
+const w=$("w");let cur="ok",timer;
+function show(k){
+  cur=k;const d=S[k];w.dataset.state=k;
+  $("title").textContent=d.t;$("sub").textContent=d.s;$("short").textContent=d.n;$("trayTxt").textContent=d.n;
+  $("net").textContent=k==="off"?"No network":"College Wi-Fi";
+  ["l1","l2","l3"].forEach((id,i)=>$(id).setAttribute("class","ln "+d.seg[i]));
+  ["n1","n2","n3","n4"].forEach((id,i)=>$(id).classList.toggle("lit",!!d.lit[i]));
+  $("fx").innerHTML=FX[k]();
+  $("facts").innerHTML=d.f.map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join("");
+  $("b1t").textContent=d.b1;$("b2").textContent=d.b2;$("b1").disabled=!!d.dis;$("b2").disabled=!!d.dis2;
+  document.querySelector(".tray i").style.background=d.sw;
+  document.querySelectorAll("#pick button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));
+}
+$("pick").innerHTML=Object.keys(S).map(k=>`<button data-k="${k}" aria-pressed="false"><i style="background:${S[k].sw}"></i>${S[k].n}</button>`).join("");
+$("pick").onclick=e=>{const b=e.target.closest("button");if(b){clearTimeout(timer);show(b.dataset.k)}};
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2200)}
+$("b1").onclick=()=>{
+  if(cur==="lock")return toast("You’ll be asked for your login once per session");
+  show("busy");timer=setTimeout(()=>{show("ok");toast("Signed in")},3300);
+};
+$("b2").onclick=()=>toast(cur==="lock"?"Open your keyring app and unlock “Login”":"Opening the portal page in your browser");
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  const open=b.getAttribute("aria-selected")==="true";
+  document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected","false"));
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("on"));
+  if(!open){b.setAttribute("aria-selected","true");$(b.dataset.p).classList.add("on")}
+});
+document.querySelectorAll(".tg").forEach(t=>t.onclick=()=>t.setAttribute("aria-checked",t.getAttribute("aria-checked")!=="true"));
+document.querySelectorAll("[data-toast]").forEach(b=>b.onclick=()=>toast(b.dataset.toast));
+$("collapse").onclick=()=>{const p=w.classList.toggle("pill");$("collapse").setAttribute("aria-label",p?"Expand widget":"Collapse to pill");
+  $("collapse").innerHTML=p?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M5 12h14"/></svg>'};
+$("themeBtn").onclick=()=>{const r=document.documentElement;r.dataset.theme=getComputedStyle(r).colorScheme.startsWith("dark")?"light":"dark"};
+show("ok");
+</script>
+</body>
+</html>

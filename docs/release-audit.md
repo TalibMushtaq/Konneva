@@ -30,8 +30,8 @@ a final signed v1.0 release.
 | App-data permissions | `~/.config/konneva` and logs directory `0700`; `config.json` and `konneva.log` `0600` on Linux |
 | Real OS keyring in release build | `keyring-core` + `zbus-secret-service-keyring-store`/`windows-native-keyring-store`; no mock/plaintext store |
 | No auto-update / telemetry | No updater crate/plugin, no analytics/Sentry; release artifacts are manual |
-| Minimal plugins | No shell/fs/http Tauri plugins; only `tauri-plugin-single-instance` |
-| Capabilities | `core:event:default` only; custom IPC commands registered explicitly |
+| Minimal plugins | No shell/fs/http Tauri plugins; only `tauri-plugin-single-instance`. On Hyprland the Linux build calls fixed-argument `hyprctl eval` only to float/place the widget; opt out with `KONNEVA_DISABLE_HYPRLAND_RULE=1` |
+| Capabilities | `core:event:default` plus `core:window:allow-start-dragging` for the frameless widget; custom IPC commands registered explicitly |
 | CSP | `default-src 'self'`, IPC connect only, no remote scripts, no `eval` |
 | Portal HTML not rendered | UI never loads portal URLs; “Open portal” uses the system browser |
 | Redirects/proxies disabled | Guarded client and probe tests |

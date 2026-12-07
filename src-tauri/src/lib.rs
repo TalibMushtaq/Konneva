@@ -6,12 +6,14 @@
 mod autostart;
 mod commands;
 mod config;
+mod desktop;
 mod logging;
 mod registry;
 mod runtime;
 mod status;
 mod supervisor;
 mod tray;
+mod window_mode;
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -31,6 +33,10 @@ pub fn run() {
     let autostart_flag = std::env::args().any(|arg| arg == "--autostart");
     let login_now_flag = std::env::args().any(|arg| arg == "--login-now");
 
+    // Must run before Tauri creates the configured window: Hyprland evaluates
+    // floating/size/move rules when a window is mapped, not when it is shown.
+    desktop::install_hyprland_rule();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|arg| arg == "--login-now")
@@ -38,11 +44,7 @@ pub fn run() {
             {
                 runtime.send(Event::UserLoginNow);
             }
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
+            crate::window_mode::show_widget(app);
         }))
         .setup(move |app| {
             setup(app, autostart_flag, login_now_flag)?;
@@ -50,9 +52,10 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                // Closing the dashboard must not stop the supervisor.
+                // Closing the dashboard must not stop the supervisor. Collapse
+                // first so a later tray reveal is not stuck at dashboard size.
                 api.prevent_close();
-                let _ = window.hide();
+                window_mode::hide_to_tray(window.app_handle());
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -78,6 +81,8 @@ pub fn run() {
             commands::retry_keyring,
             commands::open_portal,
             commands::quit,
+            window_mode::set_window_mode,
+            window_mode::hide_window,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the Konneva desktop shell");
@@ -223,8 +228,8 @@ fn setup(
                 .unwrap_or(true)
                 || cfg!(debug_assertions)));
 
-    if should_show_window && let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
+    if should_show_window {
+        window_mode::show_widget(app.handle());
     }
 
     if let Some(runtime) = app.try_state::<Runtime>() {

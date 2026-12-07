@@ -35,7 +35,7 @@ pub fn build(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "open" => show_window(app),
+            "open" => open_expanded(app, None),
             "reauth" => send_event(app, konneva_state::Event::UserLoginNow),
             "toggle" => {
                 let stopped = app
@@ -53,14 +53,8 @@ pub fn build(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                     },
                 );
             }
-            "settings" => {
-                show_window(app);
-                let _ = app.emit("konneva://navigate", "settings");
-            }
-            "help" => {
-                show_window(app);
-                let _ = app.emit("konneva://navigate", "help");
-            }
+            "settings" => open_expanded(app, Some("settings")),
+            "help" => open_expanded(app, Some("help")),
             "quit" => quit(app),
             _ => {}
         })
@@ -71,7 +65,7 @@ pub fn build(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                 ..
             } = event
             {
-                show_window(tray.app_handle());
+                crate::window_mode::toggle_widget(tray.app_handle());
             }
         })
         .build(app)?;
@@ -103,11 +97,16 @@ fn image_for(state: TrayState) -> Image<'static> {
     Image::from_bytes(bytes).expect("embedded tray icon is valid PNG")
 }
 
-fn show_window(app: &AppHandle) {
+fn open_expanded(app: &AppHandle, screen: Option<&str>) {
     if let Some(window) = app.get_webview_window("main") {
+        // Show first so compositor-specific placement can see the window.
         let _ = window.show();
-        let _ = window.unminimize();
+        let _ = crate::window_mode::set_mode(&window, true);
         let _ = window.set_focus();
+    }
+    let _ = app.emit("konneva://expand", true);
+    if let Some(screen) = screen {
+        let _ = app.emit("konneva://navigate", screen);
     }
 }
 

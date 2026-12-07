@@ -9,6 +9,7 @@ import { Settings } from "./screens/Settings";
 import { Activity } from "./screens/Activity";
 import { Help } from "./screens/Help";
 import { Wizard } from "./screens/Wizard";
+import { Widget } from "./Widget";
 
 type Screen = "dashboard" | "credentials" | "networks" | "settings" | "activity" | "help";
 
@@ -32,6 +33,22 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+
+  const setMode = async (next: boolean) => {
+    setExpanded(next);
+    try {
+      await api.setWindowMode(next);
+    } catch (reason) {
+      // The view still switches, but the window would stay at the old size.
+      setError(`Could not resize the window: ${reason}`);
+    }
+  };
+
+  const openExpanded = (target?: Screen) => {
+    if (target) setScreen(target);
+    setMode(true);
+  };
 
   const refresh = async () => {
     try {
@@ -46,7 +63,10 @@ function App() {
       setProviders(nextProviders);
       setSettings(nextSettings);
       setError(null);
-      if (nextProfiles.length === 0) setWizard(true);
+      if (nextProfiles.length === 0) {
+        setWizard(true);
+        setMode(true);
+      }
     } catch (reason) {
       setError(String(reason));
     } finally {
@@ -67,8 +87,15 @@ function App() {
       .catch(() => {});
     events
       .onNavigate((target) => {
-        if (NAV.some((item) => item.id === target)) setScreen(target as Screen);
+        if (NAV.some((item) => item.id === target)) {
+          setScreen(target as Screen);
+          setMode(true);
+        }
       })
+      .then((unlisten) => disposers.push(unlisten))
+      .catch(() => {});
+    events
+      .onExpand((next) => setExpanded(next))
       .then((unlisten) => disposers.push(unlisten))
       .catch(() => {});
     return () => disposers.forEach((dispose) => dispose());
@@ -89,13 +116,38 @@ function App() {
   const profileId = status?.profileId ?? profiles[0]?.id;
   const title = providers.find((provider) => provider.id === profiles[0]?.provider)?.displayName;
 
+  if (!expanded) {
+    return (
+      <Widget
+        status={status}
+        profiles={profiles}
+        onExpand={(target) => openExpanded(target)}
+        onHide={() => act(() => api.hideWindow())}
+        onLogin={() => act(() => api.loginNow())}
+        onStart={() => act(() => api.startMonitoring())}
+        onStop={() => act(() => api.stopMonitoring())}
+        onOpenPortal={() => profileId && act(() => api.openPortal(profileId))}
+        onCredentials={() => openExpanded("credentials")}
+        onSetup={() => {
+          setWizard(true);
+          setMode(true);
+        }}
+        onKeyring={() =>
+          act(async () => {
+            const keyring = await api.retryKeyring();
+            setStatus((current) => (current ? { ...current, keyring } : current));
+          })
+        }
+        onSettingsChanged={refresh}
+      />
+    );
+  }
+
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            K
-          </span>
+        <div className="brand" data-tauri-drag-region>
+          <img className="brand-icon" src="/konneva-icon.png" alt="" />
           <div>
             <strong>Konneva</strong>
             <span className="muted small">Sophos v1</span>
@@ -121,6 +173,12 @@ function App() {
           <span className="muted small">
             {status?.trayAvailable ? "Tray active" : "No tray watcher"}
           </span>
+          <button type="button" className="link-button" onClick={() => setMode(false)}>
+            Widget mode
+          </button>
+          <button type="button" className="link-button" onClick={() => act(() => api.hideWindow())}>
+            Hide to tray
+          </button>
           <button type="button" className="link-button" onClick={() => act(() => api.quit())}>
             Quit
           </button>
@@ -128,7 +186,7 @@ function App() {
       </aside>
 
       <main className="main">
-        <header className="topbar">
+        <header className="topbar" data-tauri-drag-region>
           <div>
             <p className="eyebrow">Konneva</p>
             <strong>{status?.profileName ?? title ?? "Not configured"}</strong>
@@ -166,7 +224,10 @@ function App() {
               setWizard(false);
               await refresh();
             }}
-            onCancel={() => setWizard(false)}
+            onCancel={() => {
+              setWizard(false);
+              if (profiles.length === 0) setMode(false);
+            }}
           />
         ) : null}
 
