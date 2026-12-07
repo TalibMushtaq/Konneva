@@ -5,7 +5,7 @@
 #   1. verify the matching v$pkgver tag and published tarball SHA-256;
 #   2. regenerate .SRCINFO with `makepkg --printsrcinfo > .SRCINFO`.
 pkgname=konneva
-pkgver=0.2.2
+pkgver=0.2.3
 pkgrel=1
 pkgdesc="Captive-portal auto-login for Sophos networks"
 arch=('x86_64' 'aarch64')
@@ -27,7 +27,7 @@ makedepends=(
   'openssl'
 )
 source=("$pkgname-$pkgver.tar.gz::https://github.com/TalibMushtaq/Konneva/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('d7ecd847b75b4945d3a8692b97a0dc0bae549213f356f4aaa0f8322ed63ac2cb')
+sha256sums=('95b68335e0c724800722aa85be364d0326616e6459aa4e56e299230a9c320750')
 
 build() {
   cd "Konneva-$pkgver"

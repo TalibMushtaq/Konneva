@@ -134,6 +134,7 @@
 | 2026-12-07 | Unsigned pilot v0.2.0 | GitHub pre-release | `v0.2.0` widget assets + `SHA256SUMS.txt` | PUBLISHED (Windows SmartScreen/install still pending) |
 | 2026-12-07 | Windows Wi-Fi pilot v0.2.1 | CI run `47816640280` | Tag `v0.2.1`; Windows monitor + Wi-Fi scan + portal-host guide | PASS (build/checksums; Windows runtime/login still pending) |
 | 2026-12-07 | Windows Wi-Fi detection fix v0.2.2 | Release workflow `47825785268` | Tag `v0.2.2`; SSID fallback + UTF-16 + scan banner | PASS (build/checksums; Windows runtime still pending) |
+| 2026-12-07 | Update notice + fleet guards v0.2.3 | Release workflow `47835423115` | Tag `v0.2.3`; update manifest, jitter, login cap, minimize | PASS (build/checksums; Windows runtime still pending) |
 
 This is component evidence, not a full app support claim. See [`device-test-log.md`](device-test-log.md).
 

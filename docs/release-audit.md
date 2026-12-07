@@ -126,6 +126,19 @@ The query now falls back to `netsh wlan show interfaces` for the SSID, handles
 UTF-16 PowerShell output, and logs the PowerShell failure. The setup banner uses
 the fresh scan result rather than only the status snapshot.
 
+## v0.2.3 update/fleet addendum
+
+`v0.2.3` adds the notify-only update check and login traffic guards.
+
+- Rust tests: **145 passed, 10 ignored**
+- Frontend: **15/15 passed**
+- CI `47834970799`: PASS, including `rust-windows`
+- Release workflow `47835423115`: PASS
+- No auto-download or auto-install; the update banner opens a GitHub release URL
+- Automatic login: 60 s cooldown, three per profile per hour, 0–30 s jitter
+- Probe/retry timers: additive 0–20% jitter
+- Windows minimize button added; runtime test still pending
+
 ## Conclusion
 
 The pilot is suitable for a small tester group, not a general student release.

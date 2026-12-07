@@ -53,6 +53,7 @@
 | 2026-12-07 | Windows Wi-Fi + guided setup pilot | GitHub Actions `Release artifacts` run 47816640280 | Tag `v0.2.1`; Windows monitor, `scan_wifi`, portal-host guide | PASS (4 artifacts; checksums verified; Windows runtime/login still pending) |
 | 2026-12-07 | Unsigned pilot v0.2.1 | GitHub Releases | Pre-release `v0.2.1` | PUBLISHED (Windows install/SmartScreen still pending) |
 | 2026-12-07 | Unsigned pilot v0.2.2 | GitHub Releases | Pre-release `v0.2.2`; Windows SSID detection fix | PUBLISHED (Windows runtime/install still pending) |
+| 2026-12-07 | Unsigned pilot v0.2.3 | GitHub Releases | Pre-release `v0.2.3`; update notices, fleet guards, minimize | PUBLISHED (Windows runtime/install still pending) |
 
 ## Test matrix
 
