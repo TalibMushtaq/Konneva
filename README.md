@@ -4,7 +4,7 @@
 
 Konneva is a small, always-resident desktop app that keeps you signed in to captive-portal Wi-Fi. It detects the configured network, checks whether real internet access exists, detects the captive portal, logs in with credentials stored in the OS keyring, and recovers after Wi-Fi reconnects or portal session expiry — without opening a browser.
 
-**Status: Phase 2 — the pure core and Sophos provider are complete; keyring diagnostics and locked/missing handling are verified on Omarchy; the app shell is not built yet.** The fresh logout→login path and the portal’s generic invalid-credential response are verified live. The provider is unit-tested against sanitized and synthetic fixtures, including the 15 portal scenarios; maximum-login-limit and session-expiry still need controlled live confirmation, and the college plan has no data/usage-limit response. The repository contains the Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client and Linux Wi-Fi monitor (`konneva-net`), the credential vault (`konneva-vault`), a test-only `konneva-testkit`, and a bare Tauri window with a Vite/React placeholder. Tray, supervisor, autostart and the real dashboard are Phase 4/5.
+**Status: Phase 3 — the pure core, Sophos provider and keyring are complete; Linux now has a direct NetworkManager D-Bus monitor, credential-free probes, source binding, VPN refusal and a preflight-failure state.** Windows WLAN/IP Helper, real Wi-Fi transition tests, Ethernet multi-homing and the app shell remain. The fresh logout→login path and the portal’s generic invalid-credential response are verified live. The provider is unit-tested against sanitized and synthetic fixtures, including the 15 portal scenarios; maximum-login-limit and session-expiry still need controlled live confirmation, and the college plan has no data/usage-limit response. The repository contains the Rust core crates (`konneva-types`, `konneva-provider-api`, `konneva-state`, `konneva-redact`, `konneva-provider-sophos`), the guarded HTTP client, Linux Wi-Fi monitors and probe client (`konneva-net`), the credential vault (`konneva-vault`), a test-only `konneva-testkit`, and a bare Tauri window with a Vite/React placeholder. Tray, supervisor, autostart and the real dashboard are Phase 4/5.
 
 ## What v1 will do
 
@@ -37,6 +37,7 @@ docs/device-test-log.md       Test evidence log
 docs/stack-decision.md        D0 spike result template
 docs/toolchain.md             Verified tool versions and prerequisites
 docs/keyring.md               Keyring backends, diagnostics and troubleshooting
+docs/network.md               Wi-Fi monitors, probes, VPN and source binding
 docs/threat-model.md          Threat model (draft)
 docs/conformance/              Shared state-machine scenario format
 packaging/                    Windows/Linux packaging and signing notes
@@ -99,7 +100,7 @@ npm --prefix ui run build
 cd src-tauri && ../ui/node_modules/.bin/tauri dev
 ```
 
-The Linux Wi-Fi backend uses `nmcli` for an event stream plus a 15-second poll fallback. A direct NetworkManager D-Bus backend can replace it behind the same `WifiMonitor` trait later. The monitor returns SSID, IPv4, gateway, interface and default-route state; a source-address TCP preflight checks the portal path before credentials.
+The Linux Wi-Fi backend uses `nmcli` for an event stream plus a 15-second poll fallback. A direct NetworkManager D-Bus backend is also available behind the same `WifiMonitor` trait. The monitor returns SSID, IPv4, gateway, interface, default-route and VPN state. Probes are credential-free and bound to the Wi-Fi IPv4; they contact third-party connectivity endpoints, which is documented in [`docs/network.md`](docs/network.md). A source-address TCP preflight checks the portal path before credentials, and an active VPN or failed preflight stops the flow with a setup message instead of bypassing it.
 
 The synthetic mock portal is still the only safe way to exercise the full HTML/login flow locally:
 

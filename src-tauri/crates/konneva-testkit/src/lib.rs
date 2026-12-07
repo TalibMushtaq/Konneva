@@ -27,6 +27,7 @@ pub fn wifi_snapshot() -> WifiSnapshot {
         gateway: Some(Ipv4Addr::new(192, 0, 2, 1)),
         interface: "wlan0".to_string(),
         is_default_route: true,
+        vpn_active: false,
     }
 }
 

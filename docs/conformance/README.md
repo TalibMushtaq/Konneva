@@ -73,6 +73,8 @@ They describe a sequence of events and the expected final state/effects, without
 - `unreadable-ssid-gateway-match.json` — hidden SSID + matching gateway → probe with a warning.
 - `session-expiry-recovery.json` — periodic `ProbeTimerFired` → portal → one login → connected.
 - `missing-provider-needs-setup.json` — profile's provider is not compiled in → `NeedsSetup`, no auto-pick.
+- `vpn-active-no-credentials.json` — VPN/WireGuard active → `NeedsSetup`, no probe/login.
+- `preflight-failed-needs-setup.json` — portal unreachable over Wi-Fi → `NeedsSetup`, no credentials.
 
 ## Still to add
 

@@ -38,10 +38,27 @@
 - 50-thread login gate: exactly one permit is issued.
 - Guarded HTTP client: allowed GET/POST, redirect refusal, public HTTP host refusal, wrong host/port/path, URL userinfo, credential-bearing query refusal, timeout and response-size cap.
 - Vault: memory-only session round-trip, source-level no-disk guard, credential encode/decode, missing entries, typed error statuses, diagnostics, retry, locked/missing Secret Service, and read-back verification. The real OS keyring round-trip is an ignored test and must be run on a desktop session.
-- Conformance: 13 shared JSON scenarios replayed against the reducer, including profile switch during login, gateway mismatch, unreadable SSID, session expiry and missing provider.
+- Conformance: 15 shared JSON scenarios replayed against the reducer, including profile switch during login, gateway mismatch, unreadable SSID, session expiry, missing provider, VPN active and preflight failure.
 - Sophos provider: 23 tests covering detection, config/guard rules, request shape, success, invalid, expired, already-authenticated, session limit, data limit (generic), challenge, CDATA, malformed XML, unknown status, HTTP 500, timeout, connection refused, redirect, oversized response, body-leak sentinel and the shared single-POST contract.
 - Synthetic portal: a real guarded HTTP request against the local Python mock covers success, invalid, session limit, data limit and unexpected HTML.
-- Linux Wi-Fi monitor: `nmcli` terse parsing, escaped colons, SSID/IP/gateway/default-route extraction, and source-address TCP preflight. The live `nmcli` snapshot is an ignored desktop test and passed on Omarchy/NetworkManager.
+- Linux Wi-Fi monitor: `nmcli` terse parsing, escaped colons, SSID/IP/gateway/default-route extraction, VPN detection and source-address TCP preflight. A direct NetworkManager D-Bus backend has live snapshot, D-Bus-vs-nmcli agreement and start/stop tests. The live `nmcli` snapshot is an ignored desktop test and passed on Omarchy/NetworkManager.
+- Probes: 204, expected body, wrong body, portal redirect (not followed), portal-root observation, timeout, connection refused, TLS failure and a second-endpoint fallback, all against a mock HTTP server. A live default-probe test is ignored and passed on Omarchy.
+- VPN/preflight: active VPN is `NeedsSetup(VpnActive)` with no probe/login; a failed preflight is `NeedsSetup(NetworkUnavailable)` with a notification and no credential request.
+
+## Phase 3 probe scenario coverage
+
+| Scenario | Evidence |
+|---|---|
+| 204 from `generate_204` | `expected_204_is_internet` |
+| 200 with the expected body | `expected_body_is_internet` |
+| 200 with an unexpected portal body | `wrong_body_is_portal_intercept` |
+| Captive-portal redirect | `redirect_is_not_followed` (one request, no follow) |
+| Portal root observation | `wrong_body_is_portal_intercept` (fetches `/portal`) |
+| Timeout | `timeout_is_no_internet` |
+| Connection refused | `connection_refused_is_no_internet` |
+| TLS failure | `tls_failure_is_no_internet` |
+| First endpoint fails, second succeeds | `second_endpoint_can_succeed_after_a_failure` |
+| Live internet probe | `live_default_probe` (ignored, passed on Omarchy) |
 
 ## Phase 1 portal scenario coverage
 
@@ -88,8 +105,10 @@
 | Date | Environment | Test | Result |
 |---|---|---|---|
 | 2026-12-06 | Omarchy/Hyprland + GNOME Keyring Secret Service | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
-| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 89 passed, 5 ignored by default |
+| 2026-12-07 | Omarchy/Hyprland | `cargo test --workspace` | 102 passed, 9 ignored by default |
 | 2026-12-07 | Private D-Bus session | `scripts/test-keyring-sessions.sh` | PASS (missing, locked, recreated/orphaned keyring) |
+| 2026-12-07 | NetworkManager D-Bus | `cargo test -p konneva-net dbus_ -- --ignored` | PASS (live snapshot, nmcli agreement, start/stop) |
+| 2026-12-07 | Probe client | `cargo test -p konneva-net live_default_probe -- --ignored` | PASS (`Internet`) |
 | 2026-12-07 | Omarchy/Hyprland | `cargo test --test mock_portal` | PASS (guarded HTTP against the synthetic portal) |
 | 2026-12-07 | Omarchy/Hyprland + GNOME Keyring | `cargo test -p konneva-vault os_keyring_round_trip -- --ignored` | PASS |
 | 2026-12-07 | Private D-Bus session with a locked login collection | `cargo test -p konneva-vault os_keyring_missing_or_locked_is_typed -- --ignored` | PASS (`Locked`, no auto-unlock, no loop) |

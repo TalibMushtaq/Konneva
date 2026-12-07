@@ -33,6 +33,7 @@ pub enum SetupReason {
     ProviderUnsure,
     MultipleProviders,
     GatewayMismatch,
+    VpnActive,
     UnsupportedPlatform,
 }
 
@@ -112,6 +113,7 @@ pub enum Event {
     WifiChanged(WifiEvent),
     ProbeFinished(ProbeClass),
     ProbeTimerFired,
+    PreflightFailed(SafeMsg),
     LoginFinished(LoginResult),
     RetryTimerFired,
     CredentialsChanged,
@@ -224,6 +226,7 @@ impl StateMachine {
             Event::WifiChanged(event) => self.on_wifi(event),
             Event::ProbeFinished(result) => self.on_probe_finished(result),
             Event::ProbeTimerFired => self.on_probe_timer(),
+            Event::PreflightFailed(message) => self.on_preflight_failed(message),
             Event::LoginFinished(result) => self.on_login_finished(result),
             Event::RetryTimerFired => self.on_retry_timer(),
             Event::CredentialsChanged => self.on_credentials_changed(),
@@ -336,6 +339,20 @@ impl StateMachine {
             }
             WifiEvent::Changed(snapshot) => {
                 self.last_wifi = Some(snapshot.clone());
+
+                if snapshot.vpn_active {
+                    self.active_profile = None;
+                    self.probe_in_flight = false;
+                    self.login_in_flight = false;
+                    let mut effects = self.setup(SetupReason::VpnActive);
+                    effects.push(Effect::Log {
+                        level: LogLevel::Warn,
+                        message: SafeMsg::new(
+                            "VPN/WireGuard is active; refusing to send portal credentials",
+                        ),
+                    });
+                    return effects;
+                }
 
                 match self.profile_for_snapshot(&snapshot) {
                     Ok(Some(matched)) => {
@@ -633,6 +650,22 @@ impl StateMachine {
             Some(profile) => self.begin_probe(&profile),
             None => self.refresh_from_last_wifi(),
         }
+    }
+
+    fn on_preflight_failed(&mut self, message: SafeMsg) -> Vec<Effect> {
+        if !self.monitoring {
+            return Vec::new();
+        }
+
+        let mut effects = self.setup(SetupReason::NetworkUnavailable);
+        effects.push(Effect::Notify(SafeMsg::new(
+            "Could not reach the portal over Wi-Fi. Check the network and try again.",
+        )));
+        effects.push(Effect::Log {
+            level: LogLevel::Warn,
+            message: SafeMsg::new(format!("portal preflight failed: {message}")),
+        });
+        effects
     }
 
     fn on_credentials_changed(&mut self) -> Vec<Effect> {
@@ -968,6 +1001,7 @@ mod tests {
             gateway: Some("192.0.2.1".parse().expect("valid IPv4")),
             interface: "wlan0".to_string(),
             is_default_route: true,
+            vpn_active: false,
         }
     }
 
@@ -1210,6 +1244,49 @@ mod tests {
     }
 
     #[test]
+    fn preflight_failure_stops_before_credentials() {
+        let mut machine = machine();
+        start_and_connect(&mut machine);
+
+        let effects = machine.reduce(Event::PreflightFailed(SafeMsg::new(
+            "TCP connect was refused",
+        )));
+
+        assert!(matches!(
+            machine.state(),
+            AppState::NeedsSetup {
+                reason: SetupReason::NetworkUnavailable
+            }
+        ));
+        assert!(!has_probe(&effects));
+        assert_eq!(count_login(&effects), 0);
+        assert!(
+            effects
+                .iter()
+                .any(|effect| matches!(effect, Effect::Notify(_)))
+        );
+    }
+
+    #[test]
+    fn vpn_active_requires_setup_and_sends_nothing() {
+        let mut machine = machine();
+        machine.reduce(Event::UserStart);
+
+        let mut snapshot = snapshot("COLLEGE_SSID");
+        snapshot.vpn_active = true;
+        let effects = machine.reduce(Event::WifiChanged(WifiEvent::Changed(snapshot)));
+
+        assert!(matches!(
+            machine.state(),
+            AppState::NeedsSetup {
+                reason: SetupReason::VpnActive
+            }
+        ));
+        assert!(!has_probe(&effects));
+        assert_eq!(count_login(&effects), 0);
+    }
+
+    #[test]
     fn gateway_mismatch_requires_setup_and_sends_nothing() {
         let mut machine = machine();
         machine.reduce(Event::UserStart);
@@ -1438,6 +1515,7 @@ mod tests {
             Just(Event::ProbeFinished(ProbeClass::NoInternet)),
             Just(Event::ProbeFinished(ProbeClass::Unknown)),
             Just(Event::ProbeTimerFired),
+            Just(Event::PreflightFailed(SafeMsg::new("preflight failed"))),
             Just(Event::LoginFinished(LoginResult::Success)),
             Just(Event::LoginFinished(LoginResult::AlreadyAuthenticated)),
             Just(Event::LoginFinished(LoginResult::InvalidCredentials)),

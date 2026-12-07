@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-07] - Phase 3 Linux network layer, probes and VPN refusal
+**What changed:** Added `NetworkManagerDbusMonitor` (direct zbus backend, device signals + 15 s poll) behind the existing `WifiMonitor` trait, a credential-free `ProbeClient` with three configurable endpoints, redirect/body classification, portal-root observation and Wi-Fi source binding. Added `vpn_active` to `WifiSnapshot`, `NeedsSetup(VpnActive)`, `Event::PreflightFailed`, and conformance scenarios for VPN and preflight failure. Documented the network/probe/privacy model in `docs/network.md` and updated README/Help/testing evidence.
+**Why:** Phase 3 needs a direct NetworkManager path, safe internet-vs-portal classification, no credential leakage over the wrong interface, and a hard stop for VPN or unreachable-portal cases.
+**Impact:** Omarchy live `nmcli` and D-Bus snapshots agree; the D-Bus monitor emits an initial event and stops cleanly; the live default probe returns `Internet`. Workspace suite: 102 passed, 9 ignored by default. New Linux dependency: `zbus` (tokio feature) in `konneva-net`; `futures-util` for the signal stream. Mock probe tests cover 204, expected body, portal redirect, portal root, timeout, refused, TLS failure and endpoint fallback.
+**Follow-ups:** Windows WLAN/IP Helper, Ethernet+Wi-Fi, live radio/SSID/suspend transitions and Ubuntu/Fedora remain hardware gates. Supervisor wiring for `PreflightFailed` lands in Phase 4.
+
 ## [2026-12-07] - Phase 2 keyring diagnostics and locked handling
 **What changed:** Added `KeyringDiagnostics`, `OsKeyringVault::diagnose()`, `retry()` and a Linux Secret Service `Locked` preflight using zbus so the store cannot silently auto-unlock a locked collection. Added a source-level no-disk guard for `SessionVault`, an isolated keyring-session script (`scripts/test-keyring-sessions.sh`) covering missing/locked/recreated stores, a CI dependency check for explicit stores (`scripts/check-vault-stores.sh`), `docs/keyring.md`, and README/Help copy for the session-only trade-off.
 **Why:** Phase 2 requires the backend name/status, a keyring doctor, a manual retry path, locked/missing handling without loops, and proof that the session fallback never touches disk.

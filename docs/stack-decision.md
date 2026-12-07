@@ -22,7 +22,8 @@ Record exact versions: Omarchy, Hyprland, Quickshell/omarchy-shell, NetworkManag
 | Check | Environment | Result | Evidence |
 |---|---|---|---|
 | Bare Tauri window and strict CSP | Omarchy 4.5.0 / Wayland | PASS | `tauri dev` opened a mapped, visible window titled `Konneva` (`class: konneva`, `xwayland: false`) under Hyprland 0.56.2; no startup error in the dev log |
-| Linux Wi-Fi snapshot | Omarchy / NetworkManager 1.58.1-2 | PASS | `konneva-net` live snapshot test (SSID, IPv4, gateway, default route) |
+| Linux Wi-Fi snapshot | Omarchy / NetworkManager 1.58.1-2 | PASS | `konneva-net` live snapshot test (SSID, IPv4, gateway, default route); direct D-Bus snapshot agrees with `nmcli` |
+| Probe client | Omarchy / current Wi-Fi | PASS | Live default probes returned `Internet`; mock tests cover portal/timeout/TLS/refused cases |
 | Keyring round-trip | Omarchy / GNOME Keyring Secret Service | PASS | `konneva-vault` live test on 2026-12-06 |
 | `libappindicator` runtime dependency | target/debug/konneva | PASS (not loaded) | `ldd` lists GTK/WebKitGTK but not `libappindicator`, despite it remaining a build dependency of the tray stack |
 | Windows build toolchain | GitHub `windows-latest` | PASS (compile only) | CI run `47685135273`: `cargo check --workspace` succeeded with MSVC + WebView2 runner prerequisites; no window/WLAN test yet |

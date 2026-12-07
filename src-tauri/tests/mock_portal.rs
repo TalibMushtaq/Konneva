@@ -87,6 +87,7 @@ async fn login(port: u16, username: &str, password: &str) -> LoginResult {
             gateway: Some(Ipv4Addr::LOCALHOST),
             interface: "lo".to_string(),
             is_default_route: true,
+            vpn_active: false,
         },
         portal_url: Url::parse(&format!("http://127.0.0.1:{port}/")).expect("valid URL"),
         http: Arc::new(guarded_client(&provider_config(port))) as Arc<dyn PortalHttp>,

@@ -28,11 +28,23 @@ enum ScenarioEvent {
     UserStart,
     UserStop,
     UserLoginNow,
-    WifiAvailable { ssid: String, gateway: String },
+    WifiAvailable {
+        ssid: String,
+        gateway: String,
+        #[serde(default)]
+        vpn_active: bool,
+    },
     WifiDisconnected,
-    ProbeResult { result: String },
+    ProbeResult {
+        result: String,
+    },
     ProbeTimerFired,
-    LoginResult { result: String },
+    PreflightFailed {
+        message: String,
+    },
+    LoginResult {
+        result: String,
+    },
     RetryTimerFired,
     CredentialsChanged,
     Resume,
@@ -81,7 +93,14 @@ fn snapshot(ssid: &str, gateway: &str) -> WifiSnapshot {
         gateway: Some(gateway.parse().expect("valid gateway")),
         interface: "wlan0".to_string(),
         is_default_route: true,
+        vpn_active: false,
     }
+}
+
+fn snapshot_with_vpn(ssid: &str, gateway: &str, vpn_active: bool) -> WifiSnapshot {
+    let mut snapshot = snapshot(ssid, gateway);
+    snapshot.vpn_active = vpn_active;
+    snapshot
 }
 
 fn to_event(event: ScenarioEvent) -> Event {
@@ -89,12 +108,17 @@ fn to_event(event: ScenarioEvent) -> Event {
         ScenarioEvent::UserStart => Event::UserStart,
         ScenarioEvent::UserStop => Event::UserStop,
         ScenarioEvent::UserLoginNow => Event::UserLoginNow,
-        ScenarioEvent::WifiAvailable { ssid, gateway } => {
-            Event::WifiChanged(WifiEvent::Changed(snapshot(&ssid, &gateway)))
-        }
+        ScenarioEvent::WifiAvailable {
+            ssid,
+            gateway,
+            vpn_active,
+        } => Event::WifiChanged(WifiEvent::Changed(snapshot_with_vpn(
+            &ssid, &gateway, vpn_active,
+        ))),
         ScenarioEvent::WifiDisconnected => Event::WifiChanged(WifiEvent::Disconnected),
         ScenarioEvent::ProbeResult { result } => Event::ProbeFinished(parse_probe_class(&result)),
         ScenarioEvent::ProbeTimerFired => Event::ProbeTimerFired,
+        ScenarioEvent::PreflightFailed { message } => Event::PreflightFailed(SafeMsg::new(message)),
         ScenarioEvent::LoginResult { result } => Event::LoginFinished(parse_login_result(&result)),
         ScenarioEvent::RetryTimerFired => Event::RetryTimerFired,
         ScenarioEvent::CredentialsChanged => Event::CredentialsChanged,

@@ -23,6 +23,15 @@ use tokio::net::TcpSocket;
 use tokio::process::Command;
 use url::{Host, Url};
 
+#[cfg(target_os = "linux")]
+pub mod nm_dbus;
+pub mod probe;
+#[cfg(target_os = "linux")]
+pub use nm_dbus::NetworkManagerDbusMonitor;
+pub use probe::{
+    ProbeClient, ProbeConfig, ProbeEndpoint, ProbeError, ProbeReport, default_endpoints,
+};
+
 #[derive(Debug, Error)]
 pub enum ClientBuildError {
     #[error("failed to build the guarded HTTP client")]
@@ -476,6 +485,19 @@ async fn snapshot_nmcli() -> Result<Option<WifiSnapshot>, NetError> {
         .await
         .unwrap_or_default();
     let is_default_route = is_default_route(&routes, &interface);
+    let vpn = run_command(
+        "nmcli",
+        &[
+            "-t",
+            "-f",
+            "TYPE,NAME,DEVICE",
+            "connection",
+            "show",
+            "--active",
+        ],
+    )
+    .await
+    .unwrap_or_default();
 
     Ok(Some(WifiSnapshot {
         ssid,
@@ -483,6 +505,7 @@ async fn snapshot_nmcli() -> Result<Option<WifiSnapshot>, NetError> {
         gateway,
         interface,
         is_default_route,
+        vpn_active: vpn_active(&vpn),
     }))
 }
 
@@ -607,6 +630,13 @@ fn is_default_route(output: &str, interface: &str) -> bool {
     })
 }
 
+fn vpn_active(output: &str) -> bool {
+    output.lines().any(|line| {
+        let connection_type = line.split(':').next().unwrap_or_default();
+        matches!(connection_type, "vpn" | "wireguard")
+    })
+}
+
 #[cfg(test)]
 mod monitor_tests {
     use super::*;
@@ -644,6 +674,14 @@ mod monitor_tests {
         let output = "default via 192.168.150.1 dev wlan0 proto dhcp metric 600\n";
         assert!(is_default_route(output, "wlan0"));
         assert!(!is_default_route(output, "eth0"));
+    }
+
+    #[test]
+    fn detects_active_vpn_connections() {
+        assert!(vpn_active("vpn:Work:--\n802-11-wireless:Campus:wlan0\n"));
+        assert!(vpn_active("wireguard:Office:tun0\n"));
+        assert!(!vpn_active("802-11-wireless:Campus:wlan0\n"));
+        assert!(!vpn_active(""));
     }
 
     #[tokio::test]

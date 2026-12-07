@@ -8,12 +8,16 @@ publish.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+futures-util.workspace = true
 konneva-provider-api = { path = "../konneva-provider-api" }
 konneva-types = { path = "../konneva-types" }
 reqwest.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 url.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]
 wiremock.workspace = true

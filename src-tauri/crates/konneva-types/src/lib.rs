@@ -339,6 +339,10 @@ pub struct WifiSnapshot {
     pub gateway: Option<Ipv4Addr>,
     pub interface: String,
     pub is_default_route: bool,
+    /// A VPN/WireGuard tunnel is active. Konneva refuses to send credentials
+    /// through an unexpected path instead of trying to bypass the tunnel.
+    #[serde(default)]
+    pub vpn_active: bool,
 }
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
@@ -517,6 +521,20 @@ mod tests {
         let profile: Profile = serde_json::from_str(json).expect("profile should deserialize");
         assert!(profile.matches_ssid("COLLEGE_SSID"));
         assert!(!profile.matches_ssid("OTHER"));
+    }
+
+    #[test]
+    fn wifi_snapshot_defaults_vpn_to_false_for_old_configs() {
+        let json = r#"{
+            "ssid": "COLLEGE_SSID",
+            "ipv4": "192.0.2.10",
+            "gateway": "192.0.2.1",
+            "interface": "wlan0",
+            "is_default_route": true
+        }"#;
+        let snapshot: WifiSnapshot =
+            serde_json::from_str(json).expect("snapshot should deserialize");
+        assert!(!snapshot.vpn_active);
     }
 
     #[test]
