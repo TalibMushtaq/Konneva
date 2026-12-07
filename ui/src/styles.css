@@ -407,6 +407,86 @@ a {
   margin-top: var(--s2);
 }
 
+.wifi-scan {
+  display: grid;
+  gap: 6px;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.wifi-scan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wifi-scan-row:hover,
+.wifi-scan-row:focus-visible {
+  border-color: var(--accent);
+}
+
+.wifi-scan-row.selected {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.wifi-scan-row strong {
+  display: block;
+}
+
+.wifi-scan-row em {
+  margin-left: 8px;
+  color: var(--ok);
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.credential-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--s2);
+}
+
+.saved-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.settings-save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-page) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
 .field {
   display: grid;
   gap: 5px;

@@ -60,6 +60,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_status,
+            commands::scan_wifi,
             commands::start_monitoring,
             commands::stop_monitoring,
             commands::login_now,

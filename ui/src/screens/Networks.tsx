@@ -18,7 +18,7 @@ function newProfile(providers: ProviderInfo[], status: Status | null): Profile {
   const id = `profile-${Date.now()}`;
   const config = defaultConfig(provider);
   config.useGateway = true;
-  if (status?.gateway) config.portalHost = status.gateway;
+  config.portalHost = status?.gateway || "192.168.150.1";
   return {
     id,
     name: status?.ssid ? `${status.ssid} login` : "College Wi-Fi",
@@ -26,7 +26,7 @@ function newProfile(providers: ProviderInfo[], status: Status | null): Profile {
     provider: provider?.id ?? "sophos",
     providerConfig: config,
     credentialRef: id,
-    recheckSeconds: 60,
+    recheckSeconds: 300,
     enabled: true,
   };
 }

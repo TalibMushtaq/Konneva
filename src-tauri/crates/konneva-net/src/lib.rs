@@ -7,6 +7,7 @@
 //! paths, URL userinfo, and credential-bearing query strings. It binds the
 //! client to the Wi-Fi IPv4 address and caps the response size.
 
+use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
@@ -248,6 +249,14 @@ pub enum WifiMonitorEvent {
     Changed(WifiSnapshot),
     Disconnected,
     Unavailable(SafeMsg),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WifiNetwork {
+    pub ssid: String,
+    pub signal: Option<u8>,
+    pub security: Option<String>,
+    pub connected: bool,
 }
 
 #[derive(Debug, Error)]
@@ -563,6 +572,191 @@ fn parse_windows_snapshot(raw: &str) -> Result<Option<WifiSnapshot>, NetError> {
             .and_then(|field| field.as_bool())
             .unwrap_or(false),
     }))
+}
+
+/// List nearby Wi-Fi networks for the setup wizard.
+///
+/// This is an explicit, user-triggered scan. It never writes to the network and
+/// does not join a network; joining still happens in the OS Wi-Fi UI.
+pub async fn scan_networks() -> Result<Vec<WifiNetwork>, NetError> {
+    #[cfg(target_os = "linux")]
+    {
+        scan_networks_linux().await
+    }
+    #[cfg(target_os = "windows")]
+    {
+        scan_networks_windows().await
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        Err(NetError::PlatformUnsupported)
+    }
+}
+
+#[cfg(target_os = "linux")]
+async fn scan_networks_linux() -> Result<Vec<WifiNetwork>, NetError> {
+    let output = tokio::time::timeout(
+        Duration::from_secs(15),
+        run_command(
+            "nmcli",
+            &[
+                "-t",
+                "-f",
+                "IN-USE,SSID,SIGNAL,SECURITY",
+                "device",
+                "wifi",
+                "list",
+                "--rescan",
+                "yes",
+            ],
+        ),
+    )
+    .await
+    .map_err(|_| NetError::Command(SafeMsg::new("Wi-Fi scan timed out")))??;
+
+    Ok(parse_nmcli_networks(&output))
+}
+
+#[cfg(target_os = "linux")]
+fn parse_nmcli_networks(output: &str) -> Vec<WifiNetwork> {
+    let mut networks: BTreeMap<String, WifiNetwork> = BTreeMap::new();
+
+    for line in output.lines() {
+        let fields = split_terse(line);
+        if fields.len() < 4 {
+            continue;
+        }
+        let ssid = fields[1].trim().to_string();
+        if ssid.is_empty() || ssid == "--" {
+            continue;
+        }
+        let signal = fields[2].trim().parse::<u8>().ok();
+        let security = match fields[3].trim() {
+            "" | "--" => None,
+            value => Some(value.to_string()),
+        };
+        let connected = fields[0].trim() == "*";
+
+        networks
+            .entry(ssid.clone())
+            .and_modify(|network| {
+                network.connected |= connected;
+                network.signal = strongest(network.signal, signal);
+                if network.security.is_none() {
+                    network.security = security.clone();
+                }
+            })
+            .or_insert(WifiNetwork {
+                ssid,
+                signal,
+                security,
+                connected,
+            });
+    }
+
+    sort_networks(networks)
+}
+
+#[cfg(target_os = "windows")]
+async fn scan_networks_windows() -> Result<Vec<WifiNetwork>, NetError> {
+    let connected_ssid = snapshot_windows().await?.and_then(|snapshot| snapshot.ssid);
+
+    let mut command = Command::new("netsh.exe");
+    command
+        .args(["wlan", "show", "networks", "mode=bssid"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null());
+    command.creation_flags(0x0800_0000);
+
+    let output = tokio::time::timeout(Duration::from_secs(15), command.output())
+        .await
+        .map_err(|_| NetError::Command(SafeMsg::new("Wi-Fi scan timed out")))?
+        .map_err(|_| NetError::Command(SafeMsg::new("could not start the Windows Wi-Fi scan")))?;
+    if !output.status.success() {
+        return Err(NetError::Command(SafeMsg::new("Windows Wi-Fi scan failed")));
+    }
+
+    Ok(parse_netsh_networks(
+        &String::from_utf8_lossy(&output.stdout),
+        connected_ssid.as_deref(),
+    ))
+}
+
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+fn parse_netsh_networks(raw: &str, connected_ssid: Option<&str>) -> Vec<WifiNetwork> {
+    let mut networks: Vec<WifiNetwork> = Vec::new();
+    let mut current: Option<usize> = None;
+
+    for line in raw.lines() {
+        let trimmed = line.trim();
+
+        if let Some(rest) = trimmed.strip_prefix("SSID ") {
+            let Some((_, value)) = rest.split_once(':') else {
+                current = None;
+                continue;
+            };
+            let ssid = value.trim();
+            if ssid.is_empty() {
+                current = None;
+                continue;
+            }
+            networks.push(WifiNetwork {
+                ssid: ssid.to_string(),
+                signal: None,
+                security: None,
+                connected: connected_ssid == Some(ssid),
+            });
+            current = Some(networks.len() - 1);
+        } else if let Some(rest) = trimmed.strip_prefix("Authentication") {
+            if let (Some(index), Some((_, value))) = (current, rest.split_once(':')) {
+                let security = value.trim();
+                if !security.is_empty() {
+                    networks[index].security = Some(security.to_string());
+                }
+            }
+        } else if let Some(rest) = trimmed.strip_prefix("Signal")
+            && let (Some(index), Some((_, value))) = (current, rest.split_once(':'))
+            && let Ok(signal) = value.trim().trim_end_matches('%').parse::<u8>()
+        {
+            networks[index].signal = strongest(networks[index].signal, Some(signal));
+        }
+    }
+
+    let mut merged: BTreeMap<String, WifiNetwork> = BTreeMap::new();
+    for network in networks {
+        merged
+            .entry(network.ssid.clone())
+            .and_modify(|existing| {
+                existing.connected |= network.connected;
+                existing.signal = strongest(existing.signal, network.signal);
+                if existing.security.is_none() {
+                    existing.security = network.security.clone();
+                }
+            })
+            .or_insert(network);
+    }
+
+    sort_networks(merged)
+}
+
+fn strongest(current: Option<u8>, candidate: Option<u8>) -> Option<u8> {
+    match (current, candidate) {
+        (Some(left), Some(right)) => Some(left.max(right)),
+        (Some(value), None) | (None, Some(value)) => Some(value),
+        (None, None) => None,
+    }
+}
+
+fn sort_networks(networks: BTreeMap<String, WifiNetwork>) -> Vec<WifiNetwork> {
+    let mut networks: Vec<WifiNetwork> = networks.into_values().collect();
+    networks.sort_by(|left, right| {
+        right
+            .signal
+            .unwrap_or(0)
+            .cmp(&left.signal.unwrap_or(0))
+            .then_with(|| left.ssid.cmp(&right.ssid))
+    });
+    networks
 }
 
 /// Prove the portal is reachable from the Wi-Fi source address before sending
@@ -1137,5 +1331,43 @@ mod tests {
             parse_windows_snapshot("not json"),
             Err(NetError::Parse)
         ));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn parses_an_nmcli_scan_and_dedupes_bssids() {
+        let output = "*:Campus:80:WPA2\n :Campus:40:WPA2\n :Guest:55:--\n";
+        let networks = parse_nmcli_networks(output);
+
+        assert_eq!(networks.len(), 2);
+        assert_eq!(networks[0].ssid, "Campus");
+        assert_eq!(networks[0].signal, Some(80));
+        assert!(networks[0].connected);
+        assert_eq!(networks[1].ssid, "Guest");
+        assert!(networks[1].security.is_none());
+    }
+
+    #[test]
+    fn parses_a_netsh_scan_and_marks_the_connected_network() {
+        let output = r#"SSID 1 : Campus
+    Network type            : Infrastructure
+    Authentication          : WPA2-Personal
+    BSSID 1                 : 00:11:22:33:44:55
+         Signal             : 82%
+SSID 2 : Guest
+    Network type            : Infrastructure
+    Authentication          : Open
+    BSSID 1                 : 00:11:22:33:44:66
+         Signal             : 45%
+"#;
+        let networks = parse_netsh_networks(output, Some("Campus"));
+
+        assert_eq!(networks.len(), 2);
+        assert_eq!(networks[0].ssid, "Campus");
+        assert_eq!(networks[0].signal, Some(82));
+        assert_eq!(networks[0].security.as_deref(), Some("WPA2-Personal"));
+        assert!(networks[0].connected);
+        assert_eq!(networks[1].ssid, "Guest");
+        assert!(!networks[1].connected);
     }
 }

@@ -97,6 +97,12 @@ export function Credentials({
           The system keyring is not available ({status?.keyring.backend ?? "unknown"}). You can
           still save for this session, but the password must be entered again after a restart.
         </Banner>
+      ) : present ? (
+        <Banner tone="success" title="Login saved">
+          {username ? `Saved username: ${username}. ` : "A saved login is present. "}
+          The password is stored in {status?.keyring.backend ?? "the OS keyring"} and is
+          write-only, so it is never displayed here.
+        </Banner>
       ) : (
         <Banner tone="success" title="System keyring active">
           {status?.keyring.backend ?? "OS keyring"} stores the credential. Saves are verified by
@@ -128,6 +134,17 @@ export function Credentials({
             placeholder="student id or email"
           />
         </Field>
+
+        {present ? (
+          <div className="credential-saved">
+            <span className="saved-badge">Password saved</span>
+            <span className="muted small">
+              {username ? `Stored for ${username}. ` : ""}
+              Enter a new password only to replace it. Konneva cannot read the saved password
+              back; showing it would require plaintext storage.
+            </span>
+          </div>
+        ) : null}
 
         <Field
           label="Password"

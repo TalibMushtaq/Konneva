@@ -90,6 +90,11 @@ export function Settings({
           <p className="eyebrow">Settings</p>
           <h1>Behaviour</h1>
         </div>
+        <div className="inline-actions">
+          <Button variant="primary" onClick={save} disabled={busy}>
+            Save changes
+          </Button>
+        </div>
       </header>
 
       {error ? <Banner tone="error">{error}</Banner> : null}
@@ -219,7 +224,10 @@ export function Settings({
         </div>
       </Section>
 
-      <div className="inline-actions">
+      <div className="settings-save-bar">
+        <span className="muted small">
+          Changes apply after you save. Unsaved edits are not written to disk.
+        </span>
         <Button variant="primary" onClick={save} disabled={busy}>
           Save settings
         </Button>

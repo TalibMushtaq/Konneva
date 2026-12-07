@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, events } from "./api";
 import type { Profile, ProviderInfo, Settings as AppSettings, Status } from "./types";
-import { StateChip } from "./components/ui";
+import { Banner, Button, StateChip } from "./components/ui";
 import { Dashboard } from "./screens/Dashboard";
 import { Credentials } from "./screens/Credentials";
 import { Networks } from "./screens/Networks";
@@ -34,6 +34,13 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [startupDismissed, setStartupDismissed] = useState(() => {
+    try {
+      return localStorage.getItem("konneva.startupPromptDismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
 
   const setMode = async (next: boolean) => {
     setExpanded(next);
@@ -110,6 +117,31 @@ function App() {
       setError(String(reason));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const enableStartup = async () => {
+    if (!settings) return;
+    try {
+      await api.setSettings({ ...settings, startAtLogin: true });
+      setStartupDismissed(true);
+      try {
+        localStorage.setItem("konneva.startupPromptDismissed", "1");
+      } catch {
+        // The prompt can reappear if storage is unavailable; the setting still applies.
+      }
+      await refresh();
+    } catch (reason) {
+      setError(String(reason));
+    }
+  };
+
+  const dismissStartup = () => {
+    setStartupDismissed(true);
+    try {
+      localStorage.setItem("konneva.startupPromptDismissed", "1");
+    } catch {
+      // Ignore storage errors; this is only a UI hint.
     }
   };
 
@@ -196,6 +228,24 @@ function App() {
             {status ? <StateChip state={status.state} /> : null}
           </div>
         </header>
+
+        {settings && !settings.startAtLogin && !startupDismissed && profiles.length > 0 ? (
+          <Banner
+            tone="info"
+            title="Start Konneva automatically?"
+            action={
+              <div className="inline-actions">
+                <Button variant="primary" onClick={enableStartup}>
+                  Enable at login
+                </Button>
+                <Button onClick={dismissStartup}>Not now</Button>
+              </div>
+            }
+          >
+            Launch the widget when you sign in, so the campus Wi-Fi is handled without
+            opening the app manually.
+          </Banner>
+        ) : null}
 
         {error ? (
           <div className="toast error" role="alert">

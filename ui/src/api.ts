@@ -7,10 +7,12 @@ import type {
   ProviderInfo,
   Settings,
   Status,
+  WifiNetwork,
 } from "./types";
 
 export const api = {
   getStatus: () => invoke<Status>("get_status"),
+  scanWifi: () => invoke<WifiNetwork[]>("scan_wifi"),
   startMonitoring: () => invoke<void>("start_monitoring"),
   stopMonitoring: () => invoke<void>("stop_monitoring"),
   loginNow: () => invoke<void>("login_now"),

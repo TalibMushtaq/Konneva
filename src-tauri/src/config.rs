@@ -15,7 +15,7 @@ use url::Url;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 
-pub const CONFIG_VERSION: u32 = 1;
+pub const CONFIG_VERSION: u32 = 2;
 pub const MIN_RECHECK_SECONDS: u64 = 30;
 
 fn ensure_private_dir(path: &Path) -> io::Result<()> {
@@ -51,7 +51,7 @@ impl Default for Settings {
             notifications: true,
             log_level: "info".to_string(),
             redact_ssid: false,
-            recheck_seconds: 60,
+            recheck_seconds: 300,
             probe_endpoints: vec![
                 "https://connectivitycheck.gstatic.com/generate_204".to_string(),
                 "http://detectportal.firefox.com/success.txt".to_string(),
@@ -160,6 +160,25 @@ pub struct LoadedConfig {
     pub warning: Option<SafeMsg>,
 }
 
+/// Upgrade older configs without touching custom intervals.
+///
+/// v1 used 60 seconds as its default. Keep 30/120/etc. untouched, but move the
+/// old default to the new 300-second default.
+fn migrate(mut config: AppConfig) -> AppConfig {
+    if config.version == 1 {
+        if config.settings.recheck_seconds == 60 {
+            config.settings.recheck_seconds = 300;
+        }
+        for profile in &mut config.profiles {
+            if profile.recheck_seconds == 60 {
+                profile.recheck_seconds = 300;
+            }
+        }
+        config.version = CONFIG_VERSION;
+    }
+    config
+}
+
 #[derive(Clone, Debug)]
 pub struct ConfigStore {
     path: PathBuf,
@@ -195,13 +214,16 @@ impl ConfigStore {
         };
 
         match serde_json::from_str::<AppConfig>(&text) {
-            Ok(config) => match config.validate() {
-                Ok(()) => LoadedConfig {
-                    config,
-                    warning: None,
-                },
-                Err(error) => self.backup_and_default(&error.to_string()),
-            },
+            Ok(config) => {
+                let config = migrate(config);
+                match config.validate() {
+                    Ok(()) => LoadedConfig {
+                        config,
+                        warning: None,
+                    },
+                    Err(error) => self.backup_and_default(&error.to_string()),
+                }
+            }
             Err(error) => self.backup_and_default(&error.to_string()),
         }
     }
@@ -280,7 +302,7 @@ mod tests {
             provider: ProviderId::new("sophos").expect("provider"),
             provider_config: ProviderConfig(map),
             credential_ref: CredRef::new(id).expect("cred"),
-            recheck_seconds: 60,
+            recheck_seconds: 300,
             enabled: true,
         }
     }
@@ -296,6 +318,28 @@ mod tests {
         ));
         let path = dir.join("config.json");
         (ConfigStore::new(path), dir)
+    }
+
+    #[test]
+    fn migrates_v1_default_recheck_to_300() {
+        let (store, dir) = temp_store();
+        let mut legacy_profile = profile("legacy");
+        legacy_profile.recheck_seconds = 60;
+        let config = AppConfig {
+            version: 1,
+            profiles: vec![legacy_profile],
+            settings: Settings {
+                recheck_seconds: 60,
+                ..Settings::default()
+            },
+        };
+        store.save(&config).expect("save legacy config");
+
+        let loaded = store.load();
+        assert_eq!(loaded.config.version, CONFIG_VERSION);
+        assert_eq!(loaded.config.settings.recheck_seconds, 300);
+        assert_eq!(loaded.config.profiles[0].recheck_seconds, 300);
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

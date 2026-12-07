@@ -1,7 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import type { Profile, ProviderInfo, Status } from "../types";
+import type { Profile, ProviderInfo, Status, WifiNetwork } from "../types";
 import { Banner, Button, Field, Section } from "../components/ui";
+
+const DEFAULT_PORTAL_HOST = "192.168.150.1";
+const DEFAULT_RECHECK_SECONDS = 300;
 
 const STEPS = [
   "Welcome",
@@ -39,7 +42,7 @@ export function Wizard({
   const [ssid, setSsid] = useState(status?.ssid ?? "");
   const [name, setName] = useState(status?.ssid ? `${status.ssid} login` : "College Wi-Fi");
   const [providerId, setProviderId] = useState(providers[0]?.id ?? "sophos");
-  const [host, setHost] = useState(status?.gateway ?? "");
+  const [host, setHost] = useState(status?.gateway || DEFAULT_PORTAL_HOST);
   const [port, setPort] = useState(8090);
   const [followGateway, setFollowGateway] = useState(true);
   const [username, setUsername] = useState("");
@@ -50,6 +53,100 @@ export function Wizard({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [gateway, setGateway] = useState(status?.gateway ?? "");
+  const [networks, setNetworks] = useState<WifiNetwork[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [connectionChecked, setConnectionChecked] = useState(Boolean(status?.ssid));
+  const [hostTouched, setHostTouched] = useState(false);
+
+  useEffect(() => {
+    if (!hostTouched) {
+      setHost(status?.gateway || DEFAULT_PORTAL_HOST);
+      setGateway(status?.gateway ?? "");
+    }
+  }, [status?.gateway, hostTouched]);
+
+  const refreshScan = async () => {
+    setScanning(true);
+    setScanError(null);
+    try {
+      const [found, latest] = await Promise.all([api.scanWifi(), api.getStatus()]);
+      setNetworks(found);
+      setGateway(latest.gateway ?? "");
+      if (!hostTouched) setHost(latest.gateway || DEFAULT_PORTAL_HOST);
+
+      const current = found.find((network) => network.connected);
+      if (current && !ssid.trim()) {
+        setSsid(current.ssid);
+        setName(`${current.ssid} login`);
+        setConnectionChecked(true);
+      } else if (current && current.ssid === ssid.trim()) {
+        setConnectionChecked(true);
+      }
+    } catch (reason) {
+      setScanError(String(reason));
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  useEffect(() => {
+    if (step === 1) {
+      void refreshScan();
+    }
+    // Refresh only when the network step is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  const selectNetwork = (network: WifiNetwork) => {
+    setSsid(network.ssid);
+    setName(`${network.ssid} login`);
+    setConnectionChecked(network.connected);
+    setError(null);
+    setMessage(null);
+  };
+
+  const checkConnection = async () => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const latest = await api.getStatus();
+      let found: WifiNetwork[] = [];
+      try {
+        found = await api.scanWifi();
+        setNetworks(found);
+      } catch (reason) {
+        // The status snapshot is still authoritative if the scan command fails.
+        setScanError(String(reason));
+      }
+      setGateway(latest.gateway ?? "");
+      if (!hostTouched) setHost(latest.gateway || DEFAULT_PORTAL_HOST);
+
+      const target = ssid.trim();
+      const current = found.find((network) => network.connected);
+      const connected = latest.ssid === target || current?.ssid === target;
+      if (!connected) {
+        setConnectionChecked(false);
+        throw new Error(
+          `Not connected to ${target || "the selected network"}. You are on ${
+            latest.ssid ?? current?.ssid ?? "no Wi-Fi network"
+          }. Join it from your system Wi-Fi menu, then check again.`,
+        );
+      }
+      setConnectionChecked(true);
+      setMessage(
+        `Connected to ${target}. Portal host ${
+          latest.gateway || host || DEFAULT_PORTAL_HOST
+        }.`,
+      );
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const provider = useMemo(
     () => providers.find((item) => item.id === providerId),
@@ -62,7 +159,9 @@ export function Wizard({
 
   const profile = (): Profile => {
     const config = configFromProvider(provider);
-    config.portalHost = followGateway ? status?.gateway ?? host.trim() : host.trim();
+    config.portalHost = followGateway
+      ? gateway || status?.gateway || host.trim() || DEFAULT_PORTAL_HOST
+      : host.trim() || DEFAULT_PORTAL_HOST;
     config.portalPort = port;
     config.useGateway = followGateway;
     return {
@@ -72,9 +171,14 @@ export function Wizard({
       provider: providerId,
       providerConfig: config,
       credentialRef: profileId,
-      recheckSeconds: 60,
+      recheckSeconds: DEFAULT_RECHECK_SECONDS,
       enabled: true,
     };
+  };
+
+  const applyStartAtLogin = async () => {
+    const current = await api.getSettings();
+    await api.setSettings({ ...current, startAtLogin });
   };
 
   const saveSetup = async () => {
@@ -83,7 +187,7 @@ export function Wizard({
     }
     await api.saveProfile(profile());
     await api.saveCredentials(profileId, username.trim(), password);
-    await api.setAutostart(startAtLogin);
+    await applyStartAtLogin();
     setSaved(true);
     setPassword("");
   };
@@ -92,7 +196,12 @@ export function Wizard({
     setBusy(true);
     setError(null);
     try {
-      if (!saved) await saveSetup();
+      if (!saved) {
+        await saveSetup();
+      } else {
+        // The optional test step may have saved before the start-at-login choice.
+        await applyStartAtLogin();
+      }
       await api.startMonitoring();
       onDone();
     } catch (reason) {
@@ -121,10 +230,16 @@ export function Wizard({
   const next = () => {
     setError(null);
     if (step === 1 && !ssid.trim()) {
-      setError("Enter the Wi-Fi SSID.");
+      setError("Choose or enter the Wi-Fi SSID.");
       return;
     }
-    if (step === 3 && !host.trim()) {
+    if (step === 1 && !connectionChecked) {
+      setError(
+        `Connect this computer to ${ssid.trim()} first, then click “Check connection”.`,
+      );
+      return;
+    }
+    if (step === 3 && !host.trim() && !followGateway) {
       setError("Enter the portal host (usually the gateway).");
       return;
     }
@@ -174,17 +289,77 @@ export function Wizard({
         ) : null}
 
         {step === 1 ? (
-          <div className="grid-2">
-            <Field label="Wi-Fi SSID" help="Exact name; matching is case-sensitive.">
-              <input value={ssid} onChange={(event) => setSsid(event.target.value)} />
-            </Field>
-            <Field label="Profile name">
-              <input value={name} onChange={(event) => setName(event.target.value)} />
-            </Field>
-            <p className="muted small span-2">
-              Detected: {status?.ssid ?? "no SSID"} · gateway {status?.gateway ?? "unknown"}.
-              You can edit both.
-            </p>
+          <div className="stack">
+            <Banner tone="info" title="Current connection">
+              {status?.ssid
+                ? `Connected to ${status.ssid} · gateway ${gateway || status.gateway || "unknown"}.`
+                : "No Wi-Fi connection detected. Join a network from your system Wi-Fi menu."}
+            </Banner>
+
+            <div className="inline-actions">
+              <Button onClick={refreshScan} disabled={scanning || busy}>
+                {scanning ? "Scanning…" : "Scan Wi-Fi networks"}
+              </Button>
+              <Button onClick={checkConnection} disabled={busy || !ssid.trim()}>
+                Check connection
+              </Button>
+            </div>
+
+            {scanError ? (
+              <Banner tone="warning" title="Scan failed">
+                {scanError}. Enter the SSID manually if you already know it.
+              </Banner>
+            ) : null}
+
+            {networks.length > 0 ? (
+              <div className="wifi-scan" aria-label="Detected Wi-Fi networks">
+                {networks.map((network) => (
+                  <button
+                    key={network.ssid}
+                    type="button"
+                    className={`wifi-scan-row${network.ssid === ssid ? " selected" : ""}`}
+                    onClick={() => selectNetwork(network)}
+                  >
+                    <span>
+                      <strong>{network.ssid}</strong>
+                      {network.connected ? <em>Connected</em> : null}
+                    </span>
+                    <span className="muted small">
+                      {network.security ?? "Open"}
+                      {network.signal != null ? ` · ${network.signal}%` : ""}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="muted small">
+                {scanning ? "Looking for networks…" : "No networks listed yet. Scan again."}
+              </p>
+            )}
+
+            <div className="grid-2">
+              <Field
+                label="Wi-Fi SSID"
+                help="Exact name; matching is case-sensitive. The computer must be connected to it."
+              >
+                <input
+                  value={ssid}
+                  onChange={(event) => {
+                    setSsid(event.target.value);
+                    setConnectionChecked(false);
+                  }}
+                />
+              </Field>
+              <Field label="Profile name">
+                <input value={name} onChange={(event) => setName(event.target.value)} />
+              </Field>
+            </div>
+
+            <Banner tone={connectionChecked ? "success" : "warning"}>
+              {connectionChecked
+                ? `Confirmed: connected to ${ssid}.`
+                : `Join ${ssid || "the selected network"} from your system Wi-Fi menu, then click “Check connection”. Konneva cannot enter your Wi-Fi password.`}
+            </Banner>
           </div>
         ) : null}
 
@@ -217,7 +392,9 @@ export function Wizard({
                 checked={followGateway}
                 onChange={(event) => {
                   setFollowGateway(event.target.checked);
-                  if (event.target.checked && status?.gateway) setHost(status.gateway);
+                  if (event.target.checked) {
+                    setHost(gateway || status?.gateway || DEFAULT_PORTAL_HOST);
+                  }
                 }}
               />
               The portal is the current Wi-Fi gateway (recommended)
@@ -225,12 +402,15 @@ export function Wizard({
             <div className="grid-2">
               <Field
                 label="Portal host"
-                help="Usually the Wi-Fi gateway; a private IPv4."
+                help={`Default: ${DEFAULT_PORTAL_HOST}. Usually the current Wi-Fi gateway.`}
               >
                 <input
                   value={host}
                   disabled={followGateway}
-                  onChange={(event) => setHost(event.target.value)}
+                  onChange={(event) => {
+                    setHostTouched(true);
+                    setHost(event.target.value);
+                  }}
                 />
               </Field>
               <Field label="Portal port">
@@ -306,6 +486,9 @@ export function Wizard({
 
         {step === 7 ? (
           <div className="stack">
+            <Banner tone="info" title="Recommended">
+              Start Konneva automatically so the widget is ready after you sign in.
+            </Banner>
             <label className="check">
               <input
                 type="checkbox"

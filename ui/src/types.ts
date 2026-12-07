@@ -77,3 +77,10 @@ export type CredentialStatus = {
   present: boolean;
   username?: string | null;
 };
+
+export type WifiNetwork = {
+  ssid: string;
+  signal?: number | null;
+  security?: string | null;
+  connected: boolean;
+};

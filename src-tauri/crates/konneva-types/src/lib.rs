@@ -302,7 +302,7 @@ pub struct Profile {
 }
 
 fn default_recheck_seconds() -> u64 {
-    60
+    300
 }
 
 fn default_true() -> bool {

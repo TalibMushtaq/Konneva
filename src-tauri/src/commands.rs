@@ -13,6 +13,32 @@ use crate::status::{CredentialStatus, KeyringStatusDto, StatusSnapshot};
 
 type CommandResult<T> = Result<T, String>;
 
+#[derive(serde::Serialize)]
+pub struct WifiNetworkDto {
+    pub ssid: String,
+    pub signal: Option<u8>,
+    pub security: Option<String>,
+    pub connected: bool,
+}
+
+#[tauri::command]
+pub async fn scan_wifi() -> CommandResult<Vec<WifiNetworkDto>> {
+    konneva_net::scan_networks()
+        .await
+        .map(|networks| {
+            networks
+                .into_iter()
+                .map(|network| WifiNetworkDto {
+                    ssid: network.ssid,
+                    signal: network.signal,
+                    security: network.security,
+                    connected: network.connected,
+                })
+                .collect()
+        })
+        .map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 pub fn get_status(runtime: State<'_, Runtime>) -> StatusSnapshot {
     let mut status = runtime
