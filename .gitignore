@@ -52,5 +52,7 @@ Thumbs.db
 # Local makepkg build artifacts
 packaging/linux/pkg/
 packaging/linux/src/
+# VCS source mirror that makepkg keeps in $SRCDEST (the PKGBUILD directory).
+packaging/linux/konneva/
 packaging/linux/*.pkg.tar.zst
 packaging/linux/*.tar.gz

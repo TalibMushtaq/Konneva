@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-08] - Fix Omarchy package loading the dev server
+**What changed:** Changed `packaging/linux/PKGBUILD` to build with `ui/node_modules/.bin/tauri build --no-bundle` from `src-tauri` instead of `cargo build --release`. Added a comment explaining that only the Tauri CLI enables the `custom-protocol` feature that embeds `ui/dist` in the binary, and ignored the `packaging/linux/konneva/` VCS mirror that `makepkg` leaves in the PKGBUILD directory.
+**Why:** The owner's locally built Omarchy package showed "Could not connect to localhost: Connection refused" after every reboot. A plain `cargo build --release` compiles Tauri in dev mode, so the installed app loaded `http://localhost:1420` and failed because no Vite dev server runs outside `tauri dev`. The checked-in `konneva-1.0.0-1-x86_64.pkg.tar.zst` has the same defect.
+**Impact:** Rebuilt packages now launch the bundled UI offline. Existing local builds must be rebuilt and reinstalled; release `.deb`, `.rpm` and Windows artifacts built by CI are unaffected because they already use the Tauri CLI.
+**Follow-ups:** Republish the Omarchy package for v1.0.1 and regenerate its checksum; the installed `konneva 0.2.3-1` on the owner's laptop is stale and still points at the dev server.
+
 ## [2026-12-08] - Konneva v1.0.1 login retries
 **What changed:** Added a 4-second settle delay after Wi-Fi association and rapid retries for transient and unreadable portal responses (5/10/20 seconds, then normal backoff). The desktop reducer now marks retry attempts, the supervisor bypasses only the 60-second cooldown for those retries while keeping the three-per-hour cap, and the widget/dashboard no longer label a retry as “Login rejected”. Android mirrors the settle delay, 5-second retries, two unreadable-response retries, and the retry status. The presence heartbeat now tries `konneva.vercel.app` and falls back to `konneva.dartalib.tech`.
 **Why:** The owner reported that a freshly connected portal immediately prompted for login instead of recovering on its own; a few seconds of readiness and automatic retries preserve the point of the app.

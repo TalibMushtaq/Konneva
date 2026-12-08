@@ -34,9 +34,15 @@ sha256sums=('SKIP')
 build() {
   cd "konneva"
   npm --prefix ui ci
-  npm --prefix ui run build
+  # Build through the Tauri CLI instead of `cargo build --release`.
+  # Tauri only enables its `custom-protocol` feature (embedded frontend assets)
+  # via the CLI. A plain release build silently compiles in dev mode, so the
+  # installed app tries to load http://localhost:1420 at startup and shows
+  # "Could not connect to localhost: Connection refused" because no dev server
+  # is running. Running from src-tauri keeps the config's beforeBuildCommand
+  # (`npm --prefix ui run build`) relative to the package root.
   cd src-tauri
-  cargo build --release --locked
+  ../ui/node_modules/.bin/tauri build --no-bundle -- --locked
 }
 
 package() {
