@@ -2,6 +2,12 @@
 
 All notable changes to Konneva are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project intends to follow [Semantic Versioning](https://semver.org/).
 
+## [2026-12-08] - Enable live active-user counts
+**What changed:** Provisioned the free `konneva-presence` Upstash for Redis store in `iad1` through the Vercel Marketplace and connected it to the `konneva` project's Production environment as `KV_REST_API_URL`/`KV_REST_API_TOKEN`. Added a random `KONNEVA_STATS_PEPPER` secret, and let `vercel link` add `.vercel` and `.env*` to `website/.gitignore`.
+**Why:** `https://konneva.vercel.app/api/stats` returned `configured:false`, so the landing page hid the active and total device counters even though both clients already send the anonymous 5-minute heartbeat.
+**Impact:** Production `/api/stats` can now read the store and the site shows the live counts. No client or UI code changed; heartbeats remain opt-out and store only a peppered hash of the random install ID.
+**Follow-ups:** Confirm the first real desktop and Android heartbeats land, and watch the Upstash free-tier command limit.
+
 ## [2026-12-08] - Fix Omarchy package loading the dev server
 **What changed:** Changed `packaging/linux/PKGBUILD` to build with `ui/node_modules/.bin/tauri build --no-bundle` from `src-tauri` instead of `cargo build --release`. Added a comment explaining that only the Tauri CLI enables the `custom-protocol` feature that embeds `ui/dist` in the binary, and ignored the `packaging/linux/konneva/` VCS mirror that `makepkg` leaves in the PKGBUILD directory.
 **Why:** The owner's locally built Omarchy package showed "Could not connect to localhost: Connection refused" after every reboot. A plain `cargo build --release` compiles Tauri in dev mode, so the installed app loaded `http://localhost:1420` and failed because no Vite dev server runs outside `tauri dev`. The checked-in `konneva-1.0.0-1-x86_64.pkg.tar.zst` has the same defect.
