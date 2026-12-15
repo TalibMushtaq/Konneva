@@ -177,7 +177,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="SSID"
+                            android:text="Wi-Fi name (SSID)"
                             android:textColor="@color/muted"
                             android:textSize="12sp" />
 
@@ -291,10 +291,18 @@
                     android:text="Log in now" />
             </LinearLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/openWifiSettings"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Open Wi-Fi settings" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="4dp"
                 android:lineSpacingExtra="2dp"
                 android:text="Monitoring uses a low-priority ongoing notification. Close the app and it keeps running while the configured Wi-Fi is connected."
                 android:textColor="@color/muted"
@@ -313,7 +321,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:hint="Wi-Fi SSID">
+                android:hint="Wi-Fi name (SSID)"
+                app:helperText="The network name shown in your device’s Wi-Fi list.">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/ssid"
@@ -322,6 +331,24 @@
                     android:inputType="text"
                     android:maxLines="1" />
             </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/useCurrentWifi"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Use current Wi-Fi" />
+
+            <TextView
+                android:id="@+id/currentWifiDetails"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:lineSpacingExtra="2dp"
+                android:textColor="@color/muted"
+                android:textSize="12sp"
+                android:visibility="gone" />
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
@@ -443,7 +470,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:lineSpacingExtra="2dp"
-                android:text="The portal is HTTP, so credentials are not encrypted on the local network. Konneva only sends them to a private IPv4 host and never stores the password in plaintext. Monitoring uses an ongoing notification and runs while you are connected to the configured Wi-Fi."
+                android:text="The portal is HTTP, so credentials are not encrypted on the local network. Konneva only sends them to a private IPv4 host and stores the password in plain text on this device so you do not have to re-enter it. Monitoring uses an ongoing notification and runs while you are connected to the configured Wi-Fi."
                 android:textColor="@color/muted"
                 android:textSize="12sp" />
         </LinearLayout>

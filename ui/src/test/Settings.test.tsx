@@ -26,7 +26,7 @@ const settings = {
 describe("Settings", () => {
   it("rejects a recheck interval below 30 seconds without saving", async () => {
     const user = userEvent.setup();
-    render(<Settings settings={settings} keyring={null} onSaved={() => {}} onKeyring={() => {}} />);
+    render(<Settings settings={settings} keyring={null} onSaved={() => {}} />);
 
     const recheck = screen.getByLabelText(/Recheck interval/);
     await user.clear(recheck);
@@ -41,7 +41,7 @@ describe("Settings", () => {
 
   it("rejects fewer than two probe endpoints", async () => {
     const user = userEvent.setup();
-    render(<Settings settings={settings} keyring={null} onSaved={() => {}} onKeyring={() => {}} />);
+    render(<Settings settings={settings} keyring={null} onSaved={() => {}} />);
 
     const endpoints = screen.getByLabelText(/One URL per line/);
     await user.clear(endpoints);

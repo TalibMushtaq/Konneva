@@ -2,7 +2,7 @@
 
 use konneva_state::Event;
 use konneva_types::{Credentials, ExposeSecret, Profile};
-use konneva_vault::KeyringDiagnostics;
+use konneva_vault::{KeyringDiagnostics, OsKeyringVault};
 use tauri::{AppHandle, State};
 
 use crate::config::Settings;
@@ -19,6 +19,34 @@ pub struct WifiNetworkDto {
     pub signal: Option<u8>,
     pub security: Option<String>,
     pub connected: bool,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentWifiDto {
+    pub ssid: Option<String>,
+    pub ipv4: Option<String>,
+    pub gateway: Option<String>,
+    pub interface: String,
+    pub is_default_route: bool,
+    pub vpn_active: bool,
+}
+
+#[tauri::command]
+pub async fn current_wifi() -> CommandResult<Option<CurrentWifiDto>> {
+    konneva_net::current_wifi()
+        .await
+        .map(|snapshot| {
+            snapshot.map(|snapshot| CurrentWifiDto {
+                ssid: snapshot.ssid,
+                ipv4: snapshot.ipv4.map(|ip| ip.to_string()),
+                gateway: snapshot.gateway.map(|gateway| gateway.to_string()),
+                interface: snapshot.interface,
+                is_default_route: snapshot.is_default_route,
+                vpn_active: snapshot.vpn_active,
+            })
+        })
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -109,6 +137,14 @@ pub async fn clear_credentials(
     let reference = profile.credential_ref.clone();
     let diagnostics = tokio::task::spawn_blocking(move || {
         vault.clear(&reference)?;
+        // The plaintext clear prevents a later re-import even when the keyring
+        // cannot be opened now. Startup retries removal when it is available.
+        match OsKeyringVault::new_default() {
+            Ok(legacy) => crate::clear_legacy_credentials(&legacy, &reference),
+            Err(error) => {
+                tracing::warn!(target: "konneva", "could not open legacy keyring for cleanup: {error}");
+            }
+        }
         Ok::<_, konneva_vault::VaultError>(vault.diagnostics())
     })
     .await

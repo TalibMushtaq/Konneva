@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import type { FieldSchema, Profile, ProviderInfo, Status } from "../types";
+import type { CurrentWifi, FieldSchema, Profile, ProviderInfo, Status } from "../types";
 import { Banner, Button, Field, Section } from "../components/ui";
 
 function defaultConfig(provider: ProviderInfo | undefined): Record<string, unknown> {
@@ -44,8 +44,11 @@ export function Networks({
 }) {
   const [draft, setDraft] = useState<Profile | null>(null);
   const [busy, setBusy] = useState(false);
+  const [currentBusy, setCurrentBusy] = useState(false);
+  const [currentDetails, setCurrentDetails] = useState<CurrentWifi | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const currentLookup = useRef<symbol | null>(null);
 
   useEffect(() => {
     if (draft && !providers.some((provider) => provider.id === draft.provider)) {
@@ -55,12 +58,23 @@ export function Networks({
 
   const selectedProvider = providers.find((provider) => provider.id === draft?.provider);
 
+  const editDraft = (nextDraft: Profile | null) => {
+    currentLookup.current = null;
+    setCurrentBusy(false);
+    setCurrentDetails(null);
+    setError(null);
+    setMessage(null);
+    setDraft(nextDraft);
+  };
+
   const save = async () => {
     if (!draft) return;
     if (!draft.id.trim() || !draft.ssid.trim()) {
-      setError("Profile id and SSID are required.");
+      setError("Profile id and Wi-Fi name (SSID) are required.");
       return;
     }
+    currentLookup.current = null;
+    setCurrentBusy(false);
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -73,6 +87,52 @@ export function Networks({
       setError(String(reason));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const useCurrentWifi = async () => {
+    if (!draft) return;
+    const lookup = Symbol();
+    currentLookup.current = lookup;
+    setCurrentBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const current = await api.currentWifi();
+      if (currentLookup.current !== lookup) return;
+      if (current?.vpnActive) {
+        throw new Error("A VPN is active. Disconnect it, then try again.");
+      }
+      if (!current || !current.ssid) {
+        throw new Error(
+          "No readable Wi-Fi connection was found. Connect to Wi-Fi, check location permission, or enter the name manually.",
+        );
+      }
+      const { ssid, gateway } = current;
+      setCurrentDetails(current);
+      setDraft((latest) => {
+        if (!latest || latest.ssid !== draft.ssid) return latest;
+        const nameWasUntouched = latest.name === draft.name;
+        const defaultName = !latest.name.trim() || latest.name === "College Wi-Fi";
+        const useDetectedHost =
+          gateway && latest.provider === draft.provider && latest.providerConfig.useGateway &&
+          latest.providerConfig.portalHost === draft.providerConfig.portalHost;
+        return {
+          ...latest,
+          ssid,
+          name: nameWasUntouched && defaultName ? `${ssid} login` : latest.name,
+          providerConfig: useDetectedHost
+            ? { ...latest.providerConfig, portalHost: gateway }
+            : latest.providerConfig,
+        };
+      });
+    } catch (reason) {
+      if (currentLookup.current === lookup) setError(String(reason));
+    } finally {
+      if (currentLookup.current === lookup) {
+        currentLookup.current = null;
+        setCurrentBusy(false);
+      }
     }
   };
 
@@ -99,11 +159,7 @@ export function Networks({
         </div>
         <Button
           variant="primary"
-          onClick={() => {
-            setDraft(newProfile(providers, status));
-            setError(null);
-            setMessage(null);
-          }}
+          onClick={() => editDraft(newProfile(providers, status))}
         >
           Add profile
         </Button>
@@ -132,11 +188,7 @@ export function Networks({
                 </div>
                 <div className="inline-actions">
                   <Button
-                    onClick={() => {
-                      setDraft(structuredClone(profile));
-                      setError(null);
-                      setMessage(null);
-                    }}
+                    onClick={() => editDraft(structuredClone(profile))}
                   >
                     Edit
                   </Button>
@@ -165,15 +217,22 @@ export function Networks({
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               />
             </Field>
-            <Field
-              label="SSID"
-              help="Band variants such as “5G” or “(T)” match automatically."
-            >
-              <input
-                value={draft.ssid}
-                onChange={(event) => setDraft({ ...draft, ssid: event.target.value })}
-              />
-            </Field>
+            <div>
+              <Field
+                label="Wi-Fi name (SSID)"
+                help="This is the network name shown in your device’s Wi-Fi list. Band variants such as “5G” or “(T)” match automatically."
+              >
+                <input
+                  value={draft.ssid}
+                  onChange={(event) => setDraft({ ...draft, ssid: event.target.value })}
+                />
+              </Field>
+              <div className="inline-actions">
+                <Button onClick={useCurrentWifi} disabled={currentBusy || busy}>
+                  {currentBusy ? "Reading current Wi-Fi…" : "Use current Wi-Fi"}
+                </Button>
+              </div>
+            </div>
             <Field label="Provider">
               <select
                 value={draft.provider}
@@ -214,6 +273,13 @@ export function Networks({
               </label>
             </Field>
           </div>
+
+          {currentDetails?.ssid ? (
+            <Banner tone="info" title="Current Wi-Fi details">
+              Name {currentDetails.ssid} · IPv4 {currentDetails.ipv4 ?? "unknown"} · gateway{" "}
+              {currentDetails.gateway ?? "unknown"} · interface {currentDetails.interface}
+            </Banner>
+          ) : null}
 
           <h3>Portal fields</h3>
           <Field
@@ -257,7 +323,7 @@ export function Networks({
             <Button variant="primary" onClick={save} disabled={busy}>
               Save profile
             </Button>
-            <Button onClick={() => setDraft(null)}>Cancel</Button>
+            <Button onClick={() => editDraft(null)}>Cancel</Button>
           </div>
         </Section>
       ) : null}

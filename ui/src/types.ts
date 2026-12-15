@@ -86,6 +86,15 @@ export type WifiNetwork = {
   connected: boolean;
 };
 
+export type CurrentWifi = {
+  ssid?: string | null;
+  ipv4?: string | null;
+  gateway?: string | null;
+  interface: string;
+  isDefaultRoute: boolean;
+  vpnActive: boolean;
+};
+
 export type UpdateInfo = {
   version: string;
   url: string;

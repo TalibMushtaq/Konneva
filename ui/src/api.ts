@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   CredentialStatus,
+  CurrentWifi,
   KeyringStatus,
   Profile,
   ProviderInfo,
@@ -13,6 +14,7 @@ import type {
 
 export const api = {
   getStatus: () => invoke<Status>("get_status"),
+  currentWifi: () => invoke<CurrentWifi | null>("current_wifi"),
   scanWifi: () => invoke<WifiNetwork[]>("scan_wifi"),
   checkForUpdate: () => invoke<UpdateInfo | null>("check_for_update"),
   openReleasePage: (version: string) =>

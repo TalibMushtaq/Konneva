@@ -98,6 +98,10 @@ class MainActivity : AppCompatActivity() {
                 ),
             )
         }
+        binding.useCurrentWifi.setOnClickListener { useCurrentWiFi() }
+        binding.openWifiSettings.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+        }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -127,6 +131,36 @@ class MainActivity : AppCompatActivity() {
         binding.statusIp.text = snapshot?.ipv4 ?: "—"
         binding.statusGateway.text = snapshot?.gateway ?: "—"
         binding.statusPortal.text = "$host:${settings.portalPort}"
+    }
+
+    private fun useCurrentWiFi() {
+        when (val network = NetworkReader(this).read()) {
+            is NetworkState.VpnActive -> {
+                toast("A VPN is active. Disconnect it, then try again.")
+                return
+            }
+            NetworkState.NotConnected -> {
+                toast("Connect to Wi-Fi first, then try again.")
+                return
+            }
+            is NetworkState.Wifi -> {
+                val snapshot = network.snapshot
+                val ssid = snapshot.ssid
+                if (ssid.isNullOrBlank()) {
+                    toast("Could not read the Wi-Fi name. Allow Location permission or enter it manually.")
+                    return
+                }
+                binding.ssid.setText(ssid)
+                if (binding.useGateway.isChecked && snapshot.gateway != null) {
+                    binding.portalHost.setText(snapshot.gateway)
+                }
+                binding.currentWifiDetails.text =
+                    "Name ${snapshot.ssid} · IPv4 ${snapshot.ipv4 ?: "unknown"} · gateway " +
+                        "${snapshot.gateway ?: "unknown"}"
+                binding.currentWifiDetails.visibility = View.VISIBLE
+                toast("Using $ssid.")
+            }
+        }
     }
 
     private fun loadSettings() {
@@ -180,7 +214,7 @@ class MainActivity : AppCompatActivity() {
         val newPassword = binding.password.text?.toString().orEmpty()
 
         if (ssid.isBlank()) {
-            toast("Enter the campus Wi-Fi SSID.")
+            toast("Enter the campus Wi-Fi name (SSID).")
             return null
         }
         if (!isPrivateIpv4(host)) {

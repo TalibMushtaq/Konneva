@@ -45,15 +45,15 @@ export function Help({
         </p>
       </Section>
 
-      <Section title="Keyring locked or missing">
+      <Section title="Credential storage">
         <p>
-          Konneva uses Windows Credential Manager or Linux Secret Service. If the keyring is
-          locked, unlock it and press Retry in Settings. If no Secret Service exists, use
-          session-only credentials; they are never written to disk and disappear on restart.
+          Konneva stores the saved campus username and password as plain text in its private
+          app-data folder so it does not depend on an OS keyring. Anyone with access to your
+          user files can read it. The password remains write-only in the app.
         </p>
         <p className="muted small">
-          Backend: {status?.keyring.backend ?? "unknown"} · status:{" "}
-          {status?.keyring.status ?? "unknown"}
+          Backend: {status?.keyring.backend ?? "plaintext-file"} · status:{" "}
+          {status?.keyring.status ?? "ok"}
         </p>
       </Section>
 

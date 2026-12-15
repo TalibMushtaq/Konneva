@@ -91,9 +91,10 @@ export function AndroidGuide() {
             <li>
               <h3>Save your campus login</h3>
               <p>
-                Open the <strong>Settings</strong> tab and enter the SSID, portal host (default{" "}
-                <code>192.168.150.1</code>), port (<code>8090</code>), username and password. Tap{" "}
-                <strong>Save</strong>.
+                Open the <strong>Settings</strong> tab and enter the Wi-Fi name (SSID) or tap{" "}
+                <strong>Use current Wi-Fi</strong> to fill it and show details. Enter the portal
+                host (default <code>192.168.150.1</code>), port (<code>8090</code>), username and
+                password, then tap <strong>Save</strong>.
               </p>
             </li>
             <li>
@@ -129,9 +130,9 @@ export function AndroidGuide() {
           </dl>
           <h3>After install</h3>
           <p>
-            The service checks on Wi-Fi connect and every five minutes, with a 60-second cooldown
-            and a cap of three automatic logins per hour. If an aggressive battery manager stops
-            it, exempt Konneva from battery optimization.
+            The service checks on Wi-Fi connect and every five minutes; automatic logins wait a
+            random 20–30 seconds and rejected passwords pause retries. If an aggressive battery
+            manager stops it, exempt Konneva from battery optimization.
           </p>
         </aside>
       </div>

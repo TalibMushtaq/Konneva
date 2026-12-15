@@ -43,8 +43,6 @@ export function Credentials({
   }, [profileId]);
 
   const selected = profiles.find((profile) => profile.id === profileId);
-  const sessionOnly =
-    status?.keyring.backend === "session-memory" || status?.keyring.status !== "ok";
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     setBusy(true);
@@ -80,7 +78,7 @@ export function Credentials({
       // The password is deliberately not read back or retained in state.
       setPassword("");
       setShowPassword(false);
-    }, "Credentials saved and verified by read-back.");
+    }, "Credentials saved as plain text and verified by read-back.");
   };
 
   return (
@@ -92,28 +90,26 @@ export function Credentials({
         </div>
       </header>
 
-      {sessionOnly ? (
-        <Banner tone="warning" title="Session-only mode">
-          The system keyring is not available ({status?.keyring.backend ?? "unknown"}). You can
-          still save for this session, but the password must be entered again after a restart.
-        </Banner>
-      ) : present ? (
-        <Banner tone="success" title="Login saved">
-          {username ? `Saved username: ${username}. ` : "A saved login is present. "}
-          The password is stored in {status?.keyring.backend ?? "the OS keyring"} and is
-          write-only, so it is never displayed here.
-        </Banner>
-      ) : (
-        <Banner tone="success" title="System keyring active">
-          {status?.keyring.backend ?? "OS keyring"} stores the credential. Saves are verified by
-          reading the entry back.
-        </Banner>
-      )}
+      <Banner tone="warning" title="Stored unencrypted on this device">
+        {present ? (
+          <>
+            {username ? `Saved username: ${username}. ` : "A saved login is present. "}
+            The password is stored as plain text for this profile and stays write-only in
+            the app. Backend: {status?.keyring.backend ?? "plaintext-file"}.
+          </>
+        ) : (
+          <>
+            Passwords are saved as plain text in Konneva’s private app-data folder, so no
+            keyring unlock is needed after restart. The app still does not display the
+            saved password.
+          </>
+        )}
+      </Banner>
 
       {error ? <Banner tone="error">{error}</Banner> : null}
       {message ? <Banner tone="success">{message}</Banner> : null}
 
-      <Section title="Saved login" subtitle="The password is write-only.">
+      <Section title="Saved login" subtitle="Saved as plain text; write-only in the app.">
         <Field label="Profile">
           <select value={profileId} onChange={(event) => setProfileId(event.target.value)}>
             {profiles.length === 0 ? <option value="">No profiles</option> : null}
@@ -140,15 +136,15 @@ export function Credentials({
             <span className="saved-badge">Password saved</span>
             <span className="muted small">
               {username ? `Stored for ${username}. ` : ""}
-              Enter a new password only to replace it. Konneva cannot read the saved password
-              back; showing it would require plaintext storage.
+              Enter a new password only to replace it. Konneva stores it as plain text on
+              this device but does not read it back into this screen.
             </span>
           </div>
         ) : null}
 
         <Field
           label="Password"
-          help="Konneva never reads this value back. Saving replaces the stored password."
+          help="Saved as plain text; the app does not read it back. Saving replaces the stored password."
         >
           <div className="input-row">
             <input

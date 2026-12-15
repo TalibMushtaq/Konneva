@@ -14,8 +14,9 @@
    ```
 4. Optional cleanup:
    - `%APPDATA%\Konneva\config.json`
+   - `%LOCALAPPDATA%\Konneva\credentials.json` (plaintext saved login)
    - `%LOCALAPPDATA%\Konneva\logs\`
-   - Windows Credential Manager entries under service `dev.konneva.credentials`
+   - Any legacy Windows Credential Manager entries under service `dev.konneva.credentials`
 
 ## Arch / Omarchy
 
@@ -48,11 +49,15 @@ rm -f ~/.config/autostart/konneva.desktop
 
 ## Credentials and local data
 
-- Remove stored credentials from the OS keyring (service
-  `dev.konneva.credentials`) if the uninstaller does not do it.
+- Plaintext credentials: `~/.local/share/konneva/credentials.json` on Linux
+  and `%LOCALAPPDATA%\Konneva\credentials.json` on Windows. **This file contains
+  the password unencrypted**; delete it if you want to remove the saved login.
+- Legacy OS keyring: remove entries under service `dev.konneva.credentials`
+  if an old migration left one behind.
 - Config: `~/.config/konneva/config.json`
 - Logs: `~/.local/share/konneva/logs/`
-- Session-only credentials disappear automatically when the app exits.
+- Android: clear app storage or uninstall the app to remove its private
+  SharedPreferences (backups are disabled).
 
-Never share a config or log without checking it for your SSID or other local
-network details.
+Never share a credentials file, config or log without checking it for your
+SSID, username, password or other local network details.

@@ -19,8 +19,9 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use konneva_state::Event;
-use konneva_types::{KeyringStatus, SafeMsg};
-use konneva_vault::{CredentialVault, KeyringDiagnostics, OsKeyringVault, SessionVault};
+use konneva_vault::{
+    CredentialVault, KeyringDiagnostics, OsKeyringVault, PlaintextFileVault, VaultError,
+};
 use tauri::{Emitter, Manager, WindowEvent};
 
 use crate::config::ConfigStore;
@@ -28,6 +29,86 @@ use crate::registry::ProviderRegistry;
 use crate::runtime::Runtime;
 use crate::status::{StatusSnapshot, tray_from_label};
 use crate::supervisor::SupervisorUpdate;
+
+/// Select the plaintext vault and move any legacy keyring entries once.
+///
+/// The keyring is only read; an old entry is deleted after the plaintext file
+/// verifies the same username and password, so a locked or failed migration
+/// never strands the saved login.
+fn initialize_vault(
+    data_dir: &std::path::Path,
+    profiles: &[konneva_types::Profile],
+) -> (Arc<dyn CredentialVault>, KeyringDiagnostics) {
+    let plaintext = PlaintextFileVault::new(data_dir.join("credentials.json"));
+    if !profiles.is_empty()
+        && let Ok(legacy) = OsKeyringVault::new_default()
+    {
+        let mut imported = 0usize;
+        for profile in profiles {
+            let reference = &profile.credential_ref;
+            match plaintext.needs_legacy_import(reference) {
+                Ok(false) => {
+                    // Retry deletion if the keyring was locked when the user
+                    // cleared the entry or when migration finished.
+                    clear_legacy_credentials(&legacy, reference);
+                    continue;
+                }
+                Ok(true) => {}
+                Err(error) => {
+                    tracing::warn!(
+                        target: "konneva",
+                        "skipping credential migration because the plaintext store is invalid: {error}"
+                    );
+                    break;
+                }
+            }
+
+            match legacy.load(reference) {
+                Ok(Some(credentials)) => {
+                    if let Err(error) = plaintext.save(reference, &credentials) {
+                        tracing::warn!(
+                            target: "konneva",
+                            "could not migrate legacy credentials to plaintext: {error}"
+                        );
+                        continue;
+                    }
+                    // The legacy entry is only removed after read-back succeeds.
+                    clear_legacy_credentials(&legacy, reference);
+                    imported += 1;
+                }
+                Ok(None) => {}
+                Err(VaultError::Locked | VaultError::Unavailable) => {
+                    tracing::warn!(
+                        target: "konneva",
+                        "legacy keyring is unavailable; credentials will need to be saved once"
+                    );
+                    break;
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        target: "konneva",
+                        "could not read legacy credentials for migration: {error}"
+                    );
+                }
+            }
+        }
+        if imported > 0 {
+            tracing::info!(
+                target: "konneva",
+                "migrated {imported} credential(s) from the OS keyring to plaintext storage"
+            );
+        }
+    }
+
+    let diagnostics = plaintext.diagnostics();
+    (Arc::new(plaintext), diagnostics)
+}
+
+fn clear_legacy_credentials(legacy: &OsKeyringVault, reference: &konneva_types::CredRef) {
+    if let Err(error) = legacy.clear(reference) {
+        tracing::warn!(target: "konneva", "could not clear legacy credentials: {error}");
+    }
+}
 
 pub fn run() {
     let autostart_flag = std::env::args().any(|arg| arg == "--autostart");
@@ -60,6 +141,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_status,
+            commands::current_wifi,
             commands::scan_wifi,
             commands::start_monitoring,
             commands::stop_monitoring,
@@ -116,26 +198,7 @@ fn setup(
     }
 
     let registry = Arc::new(ProviderRegistry::default());
-    let (vault, initial_keyring): (Arc<dyn CredentialVault>, KeyringDiagnostics) =
-        match OsKeyringVault::new_default() {
-            Ok(vault) => {
-                let diagnostics = vault.diagnostics();
-                (Arc::new(vault), diagnostics)
-            }
-            Err(error) => {
-                tracing::warn!(target: "konneva", "OS keyring unavailable: {error}");
-                let fallback = SessionVault::new();
-                (
-                    Arc::new(fallback),
-                    KeyringDiagnostics {
-                        backend: "session-memory",
-                        status: KeyringStatus::Unavailable,
-                        dbus_name: None,
-                        detail: Some(SafeMsg::new(error.to_string())),
-                    },
-                )
-            }
-        };
+    let (vault, initial_keyring) = initialize_vault(&data_dir, &config.profiles);
 
     let initial_status = StatusSnapshot {
         keyring: initial_keyring.into(),

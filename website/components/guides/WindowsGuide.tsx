@@ -92,7 +92,8 @@ export function WindowsGuide() {
               <h3>Save your campus login</h3>
               <p>
                 Connect to the campus Wi-Fi, then enter the SSID, portal host, username and
-                password once. Credentials go to Windows Credential Manager.
+                password once. Konneva stores them in its private local app-data file,
+                unencrypted.
               </p>
             </li>
             <li>
@@ -122,7 +123,7 @@ export function WindowsGuide() {
             </div>
             <div>
               <dt>Credentials</dt>
-              <dd>Windows Credential Manager</dd>
+              <dd>Private local file (unencrypted)</dd>
             </div>
           </dl>
           <h3>After install</h3>

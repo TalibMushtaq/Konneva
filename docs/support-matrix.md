@@ -20,6 +20,10 @@
 |---|---|---|---|---|---|
 | Sophos / Cyberoam | Verified live | Verified live (`LIVE`) | Verified live (`LOGIN`/`AuthFailed`) | Pending maximum-limit capture | Controlled logout recovery verified; natural expiry pending |
 
+## Working-tree follow-ups (2026-12-15)
+
+The next build after v1.0.1 adds plaintext credential storage, a fresh current-Wi-Fi button, random 20–30 s automatic-login delay without the hourly cap, and Windows/Linux guarded reconnect to the previously connected campus OS-saved profile. These changes passed automated Rust/UI tests and Android debug compilation, but real hardware activation of the reconnect feature and the current-Wi-Fi button remains pending. Android does not attempt forced Wi-Fi reconnect (platform restriction) and exposes Wi-Fi settings instead.
+
 ## Signing
 
 - Windows: **unsigned pilot** for the first distribution (limited, labelled,

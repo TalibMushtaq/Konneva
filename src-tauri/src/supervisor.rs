@@ -3,14 +3,15 @@
 //! Events arrive from Wi-Fi monitors, timers, the UI and the credential vault.
 //! Effects spawn short-lived probe/login tasks and feed results back as events.
 
-use std::collections::{HashMap, VecDeque};
 use std::net::Ipv4Addr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use konneva_net::{
     GuardedClientConfig, GuardedHttpClient, MonitorHandle, ProbeClient, ProbeConfig, ProbeEndpoint,
-    WifiMonitor, WifiMonitorEvent, preflight_tcp_from, send_presence,
+    WifiMonitor, WifiMonitorEvent, WifiReconnectResult, preflight_tcp_from,
+    reconnect_saved_network, send_presence,
 };
 use konneva_provider_api::{LoginContext, PortalHttp};
 use konneva_state::{
@@ -60,12 +61,74 @@ impl Drop for GateGuard {
     }
 }
 
-const AUTO_LOGIN_COOLDOWN: Duration = Duration::from_secs(60);
-const AUTO_LOGIN_WINDOW: Duration = Duration::from_secs(3600);
-const AUTO_LOGIN_MAX: usize = 3;
-const AUTO_LOGIN_JITTER_MS: u64 = 30_000;
-const AUTO_LOGIN_SETTLE_MS: u64 = 4_000;
+const AUTO_LOGIN_DELAY_MIN_MS: u64 = 20_000;
+const AUTO_LOGIN_DELAY_MAX_MS: u64 = 30_000;
 const PRESENCE_INTERVAL: Duration = Duration::from_secs(300);
+const RECONNECT_RETRY: Duration = Duration::from_secs(15);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ReconnectTarget {
+    ssid: String,
+    interface: String,
+}
+
+/// Tracks the exact campus SSID Konneva last saw connected.
+///
+/// Starting empty means launching while disconnected never joins a network.
+/// Seeing any foreign/unknown/VPN network clears the target so recovery cannot
+/// override the user's Wi-Fi choice later.
+#[derive(Default)]
+struct ReconnectPolicy {
+    target: Option<ReconnectTarget>,
+}
+
+impl ReconnectPolicy {
+    fn observe_connected(&mut self, snapshot: &WifiSnapshot, managed: bool) -> bool {
+        let next = if !snapshot.vpn_active && managed {
+            snapshot
+                .ssid
+                .as_deref()
+                .filter(|ssid| !ssid.is_empty())
+                .map(|ssid| ReconnectTarget {
+                    ssid: ssid.to_string(),
+                    interface: snapshot.interface.clone(),
+                })
+        } else {
+            None
+        };
+        if self.target == next {
+            false
+        } else {
+            self.target = next;
+            true
+        }
+    }
+
+    fn observe_disconnected(&self) -> Option<ReconnectTarget> {
+        self.target.clone()
+    }
+
+    fn observe_unavailable(&mut self) -> bool {
+        self.target.take().is_some()
+    }
+
+    fn observe_profiles(&mut self, profiles: &[Profile]) -> bool {
+        let keep = self.target.as_ref().is_some_and(|target| {
+            profiles
+                .iter()
+                .any(|profile| profile.matches_ssid(&target.ssid))
+        });
+        if !keep {
+            self.target.take().is_some()
+        } else {
+            false
+        }
+    }
+
+    fn clear(&mut self) -> bool {
+        self.target.take().is_some()
+    }
+}
 
 /// Best-effort anonymous presence. It only runs while the app is connected,
 /// never sends credentials/SSIDs, and ignores every network failure.
@@ -131,58 +194,6 @@ impl PresenceReporter {
     }
 }
 
-/// Fleet-safety guard for automatic logins.
-///
-/// A single install must not hammer the campus portal during an outage or when
-/// thousands of clients start together. Manual "Log in now" bypasses the guard.
-#[derive(Default)]
-struct LoginLimiter {
-    last_auto: HashMap<String, Instant>,
-    auto_attempts: HashMap<String, VecDeque<Instant>>,
-    manual_until: Option<Instant>,
-}
-
-impl LoginLimiter {
-    fn note_manual(&mut self, now: Instant) {
-        self.manual_until = Some(now + Duration::from_secs(60));
-    }
-
-    fn manual_active(&self, now: Instant) -> bool {
-        self.manual_until.is_some_and(|until| now <= until)
-    }
-
-    fn allow_auto(&mut self, profile_id: &str, now: Instant, retry: bool) -> bool {
-        // A retry after a transient failure may skip the normal cooldown, but
-        // the hourly cap still applies. Invalid credentials never reach here.
-        if !retry
-            && self
-                .last_auto
-                .get(profile_id)
-                .is_some_and(|last| now.duration_since(*last) < AUTO_LOGIN_COOLDOWN)
-        {
-            return false;
-        }
-
-        let attempts = self
-            .auto_attempts
-            .entry(profile_id.to_string())
-            .or_default();
-        while attempts
-            .front()
-            .is_some_and(|attempt| now.duration_since(*attempt) > AUTO_LOGIN_WINDOW)
-        {
-            attempts.pop_front();
-        }
-        if attempts.len() >= AUTO_LOGIN_MAX {
-            return false;
-        }
-
-        attempts.push_back(now);
-        self.last_auto.insert(profile_id.to_string(), now);
-        true
-    }
-}
-
 pub struct Supervisor {
     state: StateMachine,
     config: Arc<tokio::sync::RwLock<AppConfig>>,
@@ -200,7 +211,10 @@ pub struct Supervisor {
     retry_timer: Option<JoinHandle<()>>,
     probe_timer: Option<JoinHandle<()>>,
     login_gate: Arc<LoginGate>,
-    login_limiter: LoginLimiter,
+    manual_login_pending: bool,
+    reconnect_policy: ReconnectPolicy,
+    reconnect_task: Option<JoinHandle<()>>,
+    reconnect_blocked: Arc<AtomicBool>,
     probe_label: Option<String>,
     last_login_ms: Option<u64>,
     last_state: String,
@@ -242,7 +256,10 @@ pub fn spawn(
         retry_timer: None,
         probe_timer: None,
         login_gate: Arc::new(LoginGate::default()),
-        login_limiter: LoginLimiter::default(),
+        manual_login_pending: false,
+        reconnect_policy: ReconnectPolicy::default(),
+        reconnect_task: None,
+        reconnect_blocked: Arc::new(AtomicBool::new(false)),
         probe_label: None,
         last_login_ms: None,
         last_state: "Stopped".to_string(),
@@ -273,11 +290,19 @@ impl Supervisor {
                 event = events.recv() => {
                     let Some(event) = event else { break };
                     tracing::debug!(target: "konneva", "event: {}", event_label(&event));
+                    self.observe_wifi_for_reconnect(&event).await;
                     if let Event::ProbeFinished(class) = &event {
                         self.probe_label = Some(probe_label(*class).to_string());
                     }
                     if matches!(&event, Event::UserLoginNow) {
-                        self.login_limiter.note_manual(Instant::now());
+                        self.manual_login_pending = true;
+                    }
+                    if let Event::ProbeFinished(class) = &event
+                        && *class != ProbeClass::PortalIntercept
+                    {
+                        // A manual request that ended at internet/no-internet has
+                        // finished and must not mark a later automatic login as manual.
+                        self.manual_login_pending = false;
                     }
                     if matches!(
                         &event,
@@ -307,9 +332,9 @@ impl Supervisor {
                 Effect::StartMonitor => self.start_monitor().await,
                 Effect::StopMonitor => self.stop_monitor().await,
                 Effect::Probe { profile_id } => self.spawn_probe(profile_id),
-                Effect::Login { profile_id, retry } => {
-                    let automatic = !self.login_limiter.manual_active(Instant::now());
-                    self.spawn_login(profile_id, automatic, retry);
+                Effect::Login { profile_id, .. } => {
+                    let automatic = !std::mem::take(&mut self.manual_login_pending);
+                    self.spawn_login(profile_id, automatic);
                 }
                 Effect::CancelInFlight => {
                     abort(&mut self.probe_task);
@@ -387,6 +412,136 @@ impl Supervisor {
             }
         }
         self.refresh_status();
+    }
+
+    async fn observe_wifi_for_reconnect(&mut self, event: &Event) {
+        if matches!(event, Event::WifiChanged(_)) && !self.state.is_monitoring() {
+            // Monitor events raced after Stop must never arm a reconnect target.
+            self.reconnect_policy.clear();
+            self.reconnect_blocked.store(false, Ordering::Release);
+            abort(&mut self.reconnect_task);
+            return;
+        }
+        match event {
+            Event::WifiChanged(WifiEvent::Changed(snapshot)) => {
+                let managed = if snapshot.vpn_active {
+                    false
+                } else if let Some(ssid) = snapshot.ssid.as_deref() {
+                    self.config
+                        .read()
+                        .await
+                        .profiles
+                        .iter()
+                        .any(|profile| profile.matches_ssid(ssid))
+                } else {
+                    false
+                };
+                let changed = self.reconnect_policy.observe_connected(snapshot, managed);
+                self.reconnect_blocked.store(false, Ordering::Release);
+                // Any connected observation ends an in-flight scan/join task.
+                abort(&mut self.reconnect_task);
+                if changed && self.reconnect_policy.target.is_some() {
+                    tracing::info!(
+                        target: "konneva",
+                        "configured campus Wi-Fi observed; reconnection target armed"
+                    );
+                } else if changed {
+                    tracing::debug!(
+                        target: "konneva",
+                        "foreign, unreadable or VPN network observed; reconnection disarmed"
+                    );
+                }
+            }
+            Event::WifiChanged(WifiEvent::Disconnected) => {
+                if self.state.is_monitoring() {
+                    self.start_reconnect_loop();
+                } else {
+                    abort(&mut self.reconnect_task);
+                }
+            }
+            Event::WifiChanged(WifiEvent::Unavailable(_)) => {
+                if self.reconnect_policy.observe_unavailable() {
+                    tracing::warn!(
+                        target: "konneva",
+                        "Wi-Fi state unavailable; campus reconnection cancelled"
+                    );
+                }
+                abort(&mut self.reconnect_task);
+            }
+            Event::ProfilesChanged(profiles) => {
+                if self.reconnect_policy.observe_profiles(profiles) {
+                    abort(&mut self.reconnect_task);
+                    self.reconnect_blocked.store(false, Ordering::Release);
+                }
+            }
+            Event::UserStop | Event::Shutdown => {
+                self.reconnect_policy.clear();
+                self.reconnect_blocked.store(false, Ordering::Release);
+                abort(&mut self.reconnect_task);
+            }
+            _ => {}
+        }
+    }
+
+    fn start_reconnect_loop(&mut self) {
+        // A task that saw another live network disarms recovery even if the
+        // monitor has not emitted that foreign SSID event yet.
+        if self.reconnect_blocked.swap(false, Ordering::AcqRel) {
+            self.reconnect_policy.clear();
+            return;
+        }
+        if self
+            .reconnect_task
+            .as_ref()
+            .is_some_and(|task| !task.is_finished())
+        {
+            return;
+        }
+        let Some(target) = self.reconnect_policy.observe_disconnected() else {
+            return;
+        };
+        abort(&mut self.reconnect_task);
+        let blocked = self.reconnect_blocked.clone();
+
+        self.reconnect_task = Some(tokio::spawn(async move {
+            loop {
+                match reconnect_saved_network(&target.ssid, &target.interface).await {
+                    Ok(WifiReconnectResult::Activated) => {
+                        tracing::info!(
+                            target: "konneva",
+                            "activated saved OS profile for the previous campus Wi-Fi"
+                        );
+                        break;
+                    }
+                    Ok(WifiReconnectResult::AlreadyConnected) => break,
+                    Ok(WifiReconnectResult::OtherNetworkConnected) => {
+                        // Recovery stays disarmed until a configured campus
+                        // network is observed again, even if this network drops.
+                        blocked.store(true, Ordering::Release);
+                        tracing::info!(
+                            target: "konneva",
+                            "another Wi-Fi network is connected; reconnection stopped"
+                        );
+                        break;
+                    }
+                    Ok(WifiReconnectResult::SavedProfileMissing) => {
+                        tracing::warn!(
+                            target: "konneva",
+                            "no saved OS Wi-Fi profile matches the previous campus network"
+                        );
+                        break;
+                    }
+                    Ok(WifiReconnectResult::NetworkNotInRange) => {}
+                    Err(error) => {
+                        tracing::debug!(
+                            target: "konneva",
+                            "Wi-Fi reconnect scan failed: {error}"
+                        );
+                    }
+                }
+                tokio::time::sleep(RECONNECT_RETRY).await;
+            }
+        }));
     }
 
     async fn start_monitor(&mut self) {
@@ -504,15 +659,7 @@ impl Supervisor {
         }));
     }
 
-    fn spawn_login(&mut self, profile_id: String, automatic: bool, retry: bool) {
-        let now = Instant::now();
-        if automatic && !self.login_limiter.allow_auto(&profile_id, now, retry) {
-            let _ = self.events.send(Event::LoginSuppressed(SafeMsg::new(
-                "Automatic login is paused to protect the campus portal. Use “Log in now” if you need to retry.",
-            )));
-            return;
-        }
-
+    fn spawn_login(&mut self, profile_id: String, automatic: bool) {
         abort(&mut self.login_task);
         let events = self.events.clone();
         let config = self.config.clone();
@@ -523,16 +670,9 @@ impl Supervisor {
 
         self.login_task = Some(tokio::spawn(async move {
             if automatic {
-                // Give the portal a few seconds to finish setting up its
-                // session after association; a retry skips this settle delay.
-                if !retry {
-                    tokio::time::sleep(Duration::from_millis(AUTO_LOGIN_SETTLE_MS)).await;
-                }
-                // Spread first logins from many clients, but keep automatic
-                // retries responsive so a readiness race does not look stuck.
-                let jitter_max = if retry { 2_000 } else { AUTO_LOGIN_JITTER_MS };
-                let delay = fastrand::u64(0..=jitter_max);
-                tokio::time::sleep(Duration::from_millis(delay)).await;
+                // One random 20–30 s delay replaces the old settle+jitter stack
+                // and the removed hourly/cooldown campus-protection limiter.
+                tokio::time::sleep(Duration::from_millis(automatic_login_delay_ms())).await;
             }
             if !gate.try_begin() {
                 return;
@@ -724,6 +864,8 @@ impl Supervisor {
         abort(&mut self.login_task);
         abort(&mut self.retry_timer);
         abort(&mut self.probe_timer);
+        abort(&mut self.reconnect_task);
+        self.reconnect_policy.clear();
         abort(&mut self.monitor_forward);
         if let Some(handle) = self.monitor_handle.take() {
             handle.stop().await;
@@ -743,6 +885,10 @@ fn abort(task: &mut Option<JoinHandle<()>>) {
     if let Some(task) = task.take() {
         task.abort();
     }
+}
+
+fn automatic_login_delay_ms() -> u64 {
+    fastrand::u64(AUTO_LOGIN_DELAY_MIN_MS..=AUTO_LOGIN_DELAY_MAX_MS)
 }
 
 /// Add 0–20% to a delay. Additive jitter avoids firing before a cooldown has
@@ -870,24 +1016,74 @@ mod tests {
     }
 
     #[test]
-    fn automatic_logins_have_a_cooldown_and_hourly_cap() {
-        let mut limiter = LoginLimiter::default();
-        let start = Instant::now();
-
-        assert!(limiter.allow_auto("college", start, false));
-        assert!(!limiter.allow_auto("college", start + Duration::from_secs(30), false));
-        assert!(limiter.allow_auto("college", start + Duration::from_secs(61), false));
-        assert!(limiter.allow_auto("college", start + Duration::from_secs(122), false));
-        assert!(!limiter.allow_auto("college", start + Duration::from_secs(183), false));
+    fn automatic_login_delay_is_between_20_and_30_seconds() {
+        for _ in 0..100 {
+            let delay = automatic_login_delay_ms();
+            assert!((20_000..=30_000).contains(&delay));
+        }
     }
 
     #[test]
-    fn manual_login_bypasses_the_limiter() {
-        let mut limiter = LoginLimiter::default();
-        let start = Instant::now();
-        limiter.note_manual(start);
-        assert!(limiter.manual_active(start));
-        assert!(!limiter.manual_active(start + Duration::from_secs(61)));
+    fn reconnect_policy_starts_disarmed_and_tracks_exact_campus_ssid() {
+        let mut policy = ReconnectPolicy::default();
+        assert!(policy.observe_disconnected().is_none());
+
+        let campus = WifiSnapshot {
+            ssid: Some("Campus 5G".to_string()),
+            interface: "wlan0".to_string(),
+            ..WifiSnapshot::default()
+        };
+        assert!(policy.observe_connected(&campus, true));
+        assert_eq!(
+            policy.observe_disconnected(),
+            Some(ReconnectTarget {
+                ssid: "Campus 5G".to_string(),
+                interface: "wlan0".to_string(),
+            })
+        );
+
+        let foreign = WifiSnapshot {
+            ssid: Some("Phone Hotspot".to_string()),
+            interface: "wlan0".to_string(),
+            ..WifiSnapshot::default()
+        };
+        assert!(policy.observe_connected(&foreign, false));
+        assert!(policy.observe_disconnected().is_none());
+    }
+
+    #[test]
+    fn reconnect_policy_disarms_on_vpn_and_profile_removal() {
+        let mut policy = ReconnectPolicy::default();
+        let campus = WifiSnapshot {
+            ssid: Some("Campus".to_string()),
+            interface: "wlan0".to_string(),
+            ..WifiSnapshot::default()
+        };
+        policy.observe_connected(&campus, true);
+        let vpn = WifiSnapshot {
+            vpn_active: true,
+            ..campus.clone()
+        };
+        assert!(policy.observe_connected(&vpn, true));
+        assert!(policy.observe_disconnected().is_none());
+
+        policy.observe_connected(&campus, true);
+        assert!(policy.observe_profiles(&[]));
+        assert!(policy.observe_disconnected().is_none());
+    }
+
+    #[test]
+    fn reconnect_policy_clears_when_network_state_is_unavailable() {
+        let mut policy = ReconnectPolicy::default();
+        let campus = WifiSnapshot {
+            ssid: Some("Campus".to_string()),
+            interface: "wlan0".to_string(),
+            ..WifiSnapshot::default()
+        };
+        policy.observe_connected(&campus, true);
+        assert!(policy.observe_unavailable());
+        assert!(policy.observe_disconnected().is_none());
+        assert!(!policy.observe_unavailable());
     }
 
     #[test]

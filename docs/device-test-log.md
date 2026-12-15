@@ -63,6 +63,7 @@
 | 2026-12-08 | Presence API contract | Local Next.js + mock Upstash pipeline | POST two install IDs, read stats, deactivate one | PASS (active/device/today counts update; active removal works; unconfigured mode hides the counter) |
 | 2026-12-08 | v1.0.0 build and package | GitHub Actions + Omarchy/Arch host | Tag `v1.0.0`; Windows NSIS, `.deb`, `.rpm`; local `makepkg` | PASS (workflow and checksums green; `konneva-1.0.0-1-x86_64.pkg.tar.zst` built) |
 | 2026-12-08 | v1.0.1 retry scheduling | Rust reducer + Android build | Transient and unexpected login results; settle delay; one-login guard and hourly cap | PASS (5/10/20 s retry schedule, invalid credentials still pause, UI shows “Retrying…”, Android compiles) |
+| 2026-12-15 | Plaintext vault + login delay + reconnect policy | Local workspace | `cargo test --workspace`, clippy, UI tests/build, Android `assembleDebug` | PASS (Rust 154 passed/10 ignored; UI 18 passed; APK debug build). Hardware reconnect, Windows saved-profile activation, and physical current-Wi-Fi button still pending |
 
 ## Test matrix
 

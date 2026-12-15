@@ -396,9 +396,6 @@ function App() {
             settings={settings}
             keyring={status?.keyring ?? null}
             onSaved={refresh}
-            onKeyring={(keyring) =>
-              setStatus((current) => (current ? { ...current, keyring } : current))
-            }
           />
         ) : null}
 

@@ -53,9 +53,9 @@ export function Dashboard({
       ) : null}
 
       {status && status.keyring.status !== "ok" ? (
-        <Banner tone="warning" title={`Keyring: ${status.keyring.status}`}>
+        <Banner tone="warning" title={`Credential storage: ${status.keyring.status}`}>
           {status.keyring.detail ??
-            "Konneva can use this session only while the system keyring is unavailable."}
+            "Open Settings to check credential storage before the next login."}
         </Banner>
       ) : null}
 
@@ -65,7 +65,7 @@ export function Dashboard({
           <dd>{status?.state ?? "loading"}</dd>
           <dt>Profile</dt>
           <dd>{status?.profileName ?? "none"}</dd>
-          <dt>SSID</dt>
+          <dt>Wi-Fi name (SSID)</dt>
           <dd>{status?.ssid ?? "not connected"}</dd>
           <dt>IPv4</dt>
           <dd>{status?.ipv4 ?? "—"}</dd>
@@ -77,7 +77,7 @@ export function Dashboard({
           <dd>{formatTime(status?.lastLoginMs)}</dd>
           <dt>Next check</dt>
           <dd>{formatTime(status?.nextCheckMs)}</dd>
-          <dt>Keyring</dt>
+          <dt>Credential storage</dt>
           <dd>
             {status ? `${status.keyring.backend} · ${status.keyring.status}` : "checking"}
           </dd>

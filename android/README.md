@@ -7,7 +7,7 @@ service with an ongoing notification.
 - Min SDK: Android 8 (26)
 - Target/compile SDK: 36
 - Package: `dev.konneva.android`
-- Version: `1.0.1`
+- Version: `1.1.0`
 - Author: Talib Mushtaq
 
 ## Build
@@ -43,7 +43,7 @@ update signed with a different key over an existing install.
 With a connected phone:
 
 ```bash
-adb install -r app/build/outputs/apk/release/Konneva-1.0.1-android.apk
+adb install -r app/build/outputs/apk/release/Konneva-1.1.0-android.apk
 ```
 
 Or transfer the APK, allow installs from the browser/file manager, and open it.
@@ -60,8 +60,12 @@ Or transfer the APK, allow installs from the browser/file manager, and open it.
   fallback checks again. Event checks are throttled to one per minute.
 - The service starts after reboot only if both “Start after reboot” and
   “Monitoring” were enabled.
-- One login is in flight at a time. Automatic logins have a 60-second cooldown
-  and a cap of three per hour; a rejected password pauses automatic login.
+- One login is in flight at a time. Automatic logins wait one random 20–30
+  seconds (interrupted by **Log in now**); there is no hourly cap or cooldown.
+  A rejected password, session limit or blocked account still pauses automatic
+  login after reconnecting to the same campus Wi-Fi or switching bands.
+- The Settings tab has **Use current Wi-Fi** to fill the Wi-Fi name (SSID) and
+  show current IPv4/gateway details. It never overwrites a typed name on failure.
 - No polling on cellular data and no wake locks.
 
 Android may still kill background work on aggressive OEM battery managers. If
@@ -79,8 +83,11 @@ that happens, exempt Konneva from battery optimization in system settings.
 
 - The portal is HTTP. Credentials are only sent to a private IPv4 host, but they
   are not encrypted on the local network; the UI states this explicitly.
-- The password is encrypted with AndroidKeyStore AES/GCM and stored in private
-  SharedPreferences.
+- The shared campus password is stored as **plain text** in private
+  SharedPreferences so it does not depend on AndroidKeyStore. Older encrypted
+  preferences are migrated and removed after read-back; backups are disabled.
+  Use the **Open Wi-Fi settings** button when Android needs you to rejoin Wi-Fi:
+  Android 10+ does not allow a normal app to force a saved-network reconnect.
 - The app never logs the password or cookies.
 - The optional presence heartbeat sends a random install ID, platform and version to
   `https://konneva.vercel.app/api/presence` (falling back to the custom domain); it never includes the SSID, portal or
@@ -88,4 +95,6 @@ that happens, exempt Konneva from battery optimization in system settings.
 - SSID matching accepts band variants such as “Alvas WiFi 5G (T)” and updates the
   saved name automatically on the next check.
 - It does not join Wi-Fi networks itself; join the network in Android settings.
+  Desktop builds add guarded reconnection to a previously connected campus
+  OS-saved profile, but Android keeps monitoring-only behavior.
 - This is a sideloaded pilot, not a Play Store release.

@@ -1,12 +1,9 @@
 package dev.konneva.android
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
@@ -22,8 +19,9 @@ data class KonnevaSettings(
 )
 
 /**
- * Small SharedPreferences wrapper. The password is encrypted with an
- * AndroidKeyStore AES/GCM key, so it is never written in plaintext.
+ * Small SharedPreferences wrapper. The shared campus password is deliberately
+ * stored as plain text in private preferences so it does not depend on an
+ * AndroidKeyStore key or a keyring unlock. Backups stay disabled in the manifest.
  */
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("konneva", Context.MODE_PRIVATE)
@@ -76,59 +74,59 @@ class SettingsStore(context: Context) {
 private class PasswordStore(
     private val prefs: android.content.SharedPreferences,
 ) {
-    private val alias = "konneva-password"
-    private val ivKey = "password.iv"
-    private val valueKey = "password.value"
+    private val plainKey = "password"
+    private val legacyAlias = "konneva-password"
+    private val legacyIvKey = "password.iv"
+    private val legacyValueKey = "password.value"
 
-    fun hasValue(): Boolean = prefs.contains(valueKey)
+    fun hasValue(): Boolean = prefs.contains(plainKey) || load() != null
 
     fun save(password: String) {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val encrypted = cipher.doFinal(password.toByteArray(Charsets.UTF_8))
         prefs.edit()
-            .putString(ivKey, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .putString(valueKey, Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .putString(plainKey, password)
+            .remove(legacyIvKey)
+            .remove(legacyValueKey)
             .apply()
     }
 
     fun load(): String? {
-        val iv = prefs.getString(ivKey, null) ?: return null
-        val value = prefs.getString(valueKey, null) ?: return null
-        return try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                key(),
-                GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)),
-            )
-            cipher.doFinal(Base64.decode(value, Base64.NO_WRAP))
-                .toString(Charsets.UTF_8)
-        } catch (_: Exception) {
-            // A reset/invalidated Keystore key must not crash monitoring.
-            prefs.edit().remove(ivKey).remove(valueKey).apply()
-            null
+        prefs.getString(plainKey, null)?.let { return it }
+
+        // One-time migration from the old AndroidKeyStore-encrypted preference.
+        val iv = prefs.getString(legacyIvKey, null) ?: return null
+        val value = prefs.getString(legacyValueKey, null) ?: return null
+        val decoded = decryptLegacy(iv, value)
+        if (decoded == null) {
+            prefs.edit().remove(legacyIvKey).remove(legacyValueKey).apply()
+            return null
         }
+
+        val stored = prefs.edit()
+            .putString(plainKey, decoded)
+            .remove(legacyIvKey)
+            .remove(legacyValueKey)
+            .commit()
+        if (!stored || prefs.getString(plainKey, null) != decoded) return null
+        runCatching {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(legacyAlias)
+        }
+        return decoded
     }
 
-    private fun key(): SecretKey {
+    private fun decryptLegacy(iv: String, value: String): String? = try {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
-
-        val generator = KeyGenerator.getInstance(
-            KeyProperties.KEY_ALGORITHM_AES,
-            "AndroidKeyStore",
+        val key = keyStore.getKey(legacyAlias, null) as? SecretKey
+            ?: return null
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            key,
+            GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)),
         )
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                alias,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        return generator.generateKey()
+        cipher.doFinal(Base64.decode(value, Base64.NO_WRAP))
+            .toString(Charsets.UTF_8)
+    } catch (_: Exception) {
+        // A reset/invalidated Keystore key must not crash monitoring.
+        null
     }
 }

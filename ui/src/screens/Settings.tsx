@@ -8,12 +8,10 @@ export function Settings({
   settings,
   keyring,
   onSaved,
-  onKeyring,
 }: {
   settings: AppSettings | null;
   keyring: KeyringStatus | null;
   onSaved: () => void;
-  onKeyring: (status: KeyringStatus) => void;
 }) {
   const [draft, setDraft] = useState<AppSettings | null>(settings);
   const [endpoints, setEndpoints] = useState(
@@ -221,35 +219,22 @@ export function Settings({
         </p>
       </Section>
 
-      <Section title="Keyring" subtitle="The password is never read back.">
+      <Section
+        title="Credential storage"
+        subtitle="The password is stored unencrypted and is write-only in the app."
+      >
+        <Banner tone="warning" title="Plaintext storage">
+          Your saved password is readable in Konneva’s private app-data file. This avoids
+          keyring unlock prompts; anyone with access to your user files can read it.
+        </Banner>
         <dl className="facts">
           <dt>Backend</dt>
-          <dd>{keyring?.backend ?? "unknown"}</dd>
+          <dd>{keyring?.backend ?? "plaintext-file"}</dd>
           <dt>Status</dt>
-          <dd>{keyring?.status ?? "unknown"}</dd>
-          <dt>D-Bus name</dt>
-          <dd>{keyring?.dbusName ?? "—"}</dd>
+          <dd>{keyring?.status ?? "ok"}</dd>
           <dt>Detail</dt>
-          <dd>{keyring?.detail ?? "—"}</dd>
+          <dd>{keyring?.detail ?? "credentials are stored unencrypted on this device"}</dd>
         </dl>
-        <div className="inline-actions">
-          <Button
-            onClick={async () => {
-              setBusy(true);
-              setError(null);
-              try {
-                onKeyring(await api.retryKeyring());
-              } catch (reason) {
-                setError(String(reason));
-              } finally {
-                setBusy(false);
-              }
-            }}
-            disabled={busy}
-          >
-            Retry keyring
-          </Button>
-        </div>
       </Section>
 
       <Section title="About">

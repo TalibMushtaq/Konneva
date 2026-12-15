@@ -38,7 +38,7 @@
 - Property tests: all seven reducer invariants over random event sequences.
 - 50-thread login gate: exactly one permit is issued.
 - Guarded HTTP client: allowed GET/POST, redirect refusal, public HTTP host refusal, wrong host/port/path, URL userinfo, credential-bearing query refusal, timeout and response-size cap.
-- Vault: memory-only session round-trip, source-level no-disk guard, credential encode/decode, missing entries, typed error statuses, diagnostics, retry, locked/missing Secret Service, and read-back verification. The real OS keyring round-trip is an ignored test and must be run on a desktop session.
+- Vault: plaintext file round-trip with literal password check, Unix `0700`/`0600` permissions, corrupt-file redaction, read-back verification, memory-only session guard, plus historical ignored OS-keyring migration tests.
 - Conformance: 15 shared JSON scenarios replayed against the reducer, including profile switch during login, gateway mismatch, unreadable SSID, session expiry, missing provider, VPN active and preflight failure.
 - Sophos provider: 23 tests covering detection, config/guard rules, request shape, success, invalid, expired, already-authenticated, session limit, data limit (generic), challenge, CDATA, malformed XML, unknown status, HTTP 500, timeout, connection refused, redirect, oversized response, body-leak sentinel and the shared single-POST contract.
 - Synthetic portal: a real guarded HTTP request against the local Python mock covers success, invalid, session limit, data limit and unexpected HTML.
@@ -46,6 +46,8 @@
 - Probes: 204, expected body, wrong body, portal redirect (not followed), portal-root observation, timeout, connection refused, TLS failure and a second-endpoint fallback, all against a mock HTTP server. A live default-probe test is ignored and passed on Omarchy.
 - VPN/preflight: active VPN is `NeedsSetup(VpnActive)` with no probe/login; a failed preflight is `NeedsSetup(NetworkUnavailable)` with a notification and no credential request.
 - App shell: config round-trip, corrupt backup and validation; compiled-in registry; autostart enable/read-back/disable; IPC DTOs never expose a password; supervisor clean shutdown; tray icon/menu paths compile; single-instance plugin.
+- Login timing: automatic login delay stays within 20–30 seconds; manual login remains immediate; single-flight and permanent-failure lockout remain.
+- Wi-Fi reconnect policy: starts disarmed; tracks the exact observed campus SSID/interface; disarms on foreign/unknown/VPN network, profile removal and unavailable state; live-snapshot guard refuses activation when another or unreadable Wi-Fi is connected; Windows saved-profile/SSID parsing covered. Hardware activation remains pending.
 
 ## Phase 3 probe scenario coverage
 
@@ -126,6 +128,7 @@
 | 2026-12-07 | Wrong password (live) | College Wi-Fi (SSID redacted) | One deliberate wrong password | PASS for `AuthFailed`; found and fixed a retry-on-network-flap bug. Not repeated live to avoid lockout. |
 | 2026-12-07 | Gateway change | College Wi-Fi (SSID redacted) | Same SSID, different DHCP gateway | PASS with `useGateway`; fixed-host mode correctly refused |
 | 2026-12-07 | Log secret scan | Live app log | Username/password/cookie/Authorization grep | PASS |
+| 2026-12-15 | Plaintext vault + login delay + reconnect policy + current Wi-Fi UI | Local workspace | `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `npm --prefix ui test`, `npm --prefix ui run build`, Android `assembleDebug` | PASS (Rust 154 passed, 10 ignored; UI 18 passed; build/APK compile PASS). No physical reconnect/current-Wi-Fi hardware test yet |
 | 2026-12-07 | Release artifacts | CI run `47773026282` | Tag `v0.1.0`; `.deb`, `.rpm`, NSIS, checksums | PASS (4 artifacts; checksums verified) |
 | 2026-12-07 | Widget pilot artifacts | CI run `47805460053` | Tag `v0.2.0`; `.deb`, `.rpm`, NSIS, checksums | PASS (4 artifacts; checksums verified) |
 | 2026-12-07 | Ubuntu package | Ubuntu 24.04 Docker | Install/remove `.deb` | PASS (binary/desktop/icons; no GUI/login) |

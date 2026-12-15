@@ -54,15 +54,15 @@ export function guidance(status: Status | null): Guidance | null {
   if (status.keyring.status === "locked") {
     return {
       tone: "warning",
-      title: "Your keyring is locked",
-      body: "Unlock the system keyring, or use this session only. Konneva will not retry until the keyring changes.",
+      title: "Credential file is unavailable",
+      body: "Open Settings and check credential storage. Konneva will not retry until the store is usable.",
     };
   }
   if (status.keyring.status === "unavailable") {
     return {
       tone: "warning",
-      title: "No system keyring found",
-      body: "You can still use this session only. Credentials will not be written to disk and must be entered again after a restart.",
+      title: "Credential file is unavailable",
+      body: "Open Settings and save your login again. Konneva could not access the plaintext credential file.",
     };
   }
 
@@ -100,14 +100,14 @@ export function guidance(status: Status | null): Guidance | null {
     case "KeyringLocked":
       return {
         tone: "warning",
-        title: "Keyring locked",
-        body: "Unlock the system keyring or switch to session-only credentials.",
+        title: "Credential file is unavailable",
+        body: "Open Settings and check credential storage, then save your login again.",
       };
     case "KeyringUnavailable":
       return {
         tone: "warning",
-        title: "Keyring unavailable",
-        body: "Use session-only credentials or install a Secret Service provider.",
+        title: "Credential file is unavailable",
+        body: "Save your login again after checking the app-data folder permissions.",
       };
     default:
       break;

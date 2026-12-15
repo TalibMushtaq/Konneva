@@ -67,8 +67,8 @@ export default function Home() {
               <span className="step-number">02</span>
               <h3>Connect and save once</h3>
               <p>
-                Join the campus Wi-Fi and enter the SSID, portal host and your login once. Desktop
-                keeps it in the OS keyring; Android uses AndroidKeyStore.
+                Join the campus Wi-Fi and enter the SSID, portal host and your login once. Konneva
+                stores it locally on your device, unencrypted, so no keyring unlock is needed.
               </p>
             </li>
             <li>
@@ -100,8 +100,8 @@ export default function Home() {
               <span className="step-number">02</span>
               <h3>One login at a time</h3>
               <p>
-                Automatic logins have a cooldown and an hourly cap. A rejected password pauses
-                retries instead of hammering the portal.
+                Automatic logins wait a random 20–30 seconds between attempts. A rejected
+                password pauses retries instead of hammering the portal.
               </p>
             </article>
             <article>
@@ -127,8 +127,8 @@ export default function Home() {
           <div className="privacy-points">
             <div>
               <span className="point-mark">01</span>
-              <strong>OS keyring only</strong>
-              <p>No plaintext files, no cloud account, no password read-back.</p>
+              <strong>Local storage only</strong>
+              <p>Stored unencrypted on this device. No cloud account and no password read-back.</p>
             </div>
             <div>
               <span className="point-mark">02</span>

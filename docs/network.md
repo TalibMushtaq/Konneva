@@ -12,7 +12,7 @@ All backends implement the same `WifiMonitor` trait:
 |---|---|---|
 | Linux | `nmcli` event stream + 15 s poll (`LinuxNmcliMonitor`) | Implemented, live snapshot verified |
 | Linux | Direct NetworkManager D-Bus (`NetworkManagerDbusMonitor`) | Implemented, live snapshot and start/stop verified |
-| Windows | WLAN API / IP Helper (`WlanRegisterNotification`, ACM only) | Pending Windows hardware |
+| Windows | PowerShell networking query + `netsh` + 15 s poll (`WindowsWifiMonitor`) | Implemented; compile-checked, hardware verification pending |
 | Other | Typed `Unavailable` | Placeholder |
 
 The D-Bus backend reads `DeviceType`, `State`, `Ip4Config`, `ActiveAccessPoint`,
@@ -23,6 +23,40 @@ signals and keeps a 15-second poll fallback. It never changes a connection.
 `vpn_active`. A VPN/WireGuard connection sets `vpn_active`; the reducer then
 returns `NeedsSetup(VpnActive)` and sends no credentials. Konneva does not try to
 force traffic around the VPN.
+
+### Fresh current-Wi-Fi details
+
+`current_wifi()` asks the OS for a fresh snapshot (SSID, IPv4, gateway, interface,
+default route and VPN state) instead of using the supervisor cache. The desktop
+**Use current Wi-Fi** button calls this through the `current_wifi` IPC command;
+Android uses `NetworkReader.read()`. A failed read leaves manually typed SSID
+input untouched.
+
+### Campus Wi-Fi reconnection (desktop)
+
+Konneva remembers the **exact** SSID and interface only after observing a
+configured enabled campus profile connected. Recovery starts disarmed after every
+app launch, so launching while disconnected never joins a network by itself.
+
+Rules:
+
+- If the previous campus network disconnects, scan for that exact SSID every 15 s.
+- If it is present, recheck the live snapshot immediately before joining. Only a
+  conclusively disconnected Wi-Fi state proceeds.
+- Linux activates an existing NetworkManager profile by UUID after confirming its
+  `802-11-wireless.ssid` matches. Windows activates an existing WLAN profile after
+  confirming its profile SSID matches. Neither creates a profile nor reads/passes
+  Wi-Fi passwords.
+- Seeing **any other connected SSID**, an unreadable SSID, VPN active, monitoring
+  stop, profile removal, network-unavailable state or app shutdown cancels
+  reconnection and clears/disarms the target. After a foreign network is seen,
+  recovery stays disarmed until a configured campus network is connected again.
+- A missing saved OS profile stops that attempt without creating one.
+- Android 10+ does not permit normal apps to force saved-network reconnection;
+  Android provides **Open Wi-Fi settings** instead.
+
+Reconnection only restores Wi-Fi association. Portal login still requires a fresh
+campus snapshot, normal guards, and the random 20–30 second automatic-login wait.
 
 ### Portal host follows the gateway
 

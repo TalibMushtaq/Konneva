@@ -1,102 +1,55 @@
-# Keyring and credential storage
+# Credential storage
 
-Konneva never stores credentials in a plaintext file.
+Konneva intentionally stores the saved campus username and password **unencrypted** in its private per-user app-data directory. The shared campus password is not treated as a secret, and saving it locally means users do not need to unlock an OS keyring after a restart.
 
-## Backends
+## Current backend
 
-| Platform | Backend | Store name |
+| Platform | Store | Backend name |
 |---|---|---|
-| Windows | Windows Credential Manager | `windows-credential-manager` |
-| Linux | Secret Service (GNOME Keyring / KWallet) | `secret-service` |
-| Fallback | Memory only, this session | `session-memory` |
+| Windows | `%LOCALAPPDATA%\Konneva\credentials.json` | `plaintext-file` |
+| Linux | `~/.local/share/konneva/credentials.json` | `plaintext-file` |
+| Android | Private `SharedPreferences` key `password` | private app storage |
 
-The store is selected explicitly at startup. There is no mock store and no
-plaintext fallback. CI runs `scripts/check-vault-stores.sh` to prove the
-release dependency tree still contains only the explicit stores.
+The desktop file is readable JSON with `username` and `password` fields. Writes are atomic and verified by reading the file back. On Unix, the directory is `0700` and the file is `0600`. Windows relies on the current user’s profile ACLs. Android has `allowBackup="false"` in the manifest and excludes the credentials from cloud backup.
 
-## Saves are verified
+The password remains **write-only in the app UI and IPC**: status, profiles, logs, redacted debug output and presence heartbeats never include it.
 
-`save()` writes the entry, reads it back, and compares both fields. A save is
-not reported as successful until the read-back matches. A failed read-back
-deletes the entry and returns `ReadBackFailed`.
+## One-time migration
 
-## Session-only mode
+Older releases used Windows Credential Manager / Linux Secret Service, and Android used AndroidKeyStore AES/GCM.
 
-If the OS keyring is locked or unavailable, the user can choose “this session
-only”. Credentials then live in `SessionVault`, an in-memory map:
+- Desktop startup reads each legacy keyring entry once when the plaintext entry is missing. It writes the plaintext file, verifies read-back, then deletes the old keyring entry.
+- If the keyring is locked, unavailable or invalid, the old entry is left untouched and the app asks the user to save credentials once. There is no migration loop.
+- Android decrypts the old `password.iv`/`password.value` preference once, writes the plaintext `password` key, verifies the value, removes the legacy preferences and deletes the old AndroidKeyStore alias.
+- **Clear credentials** removes the plaintext entry and records that it was cleared so it cannot be re-imported. If the legacy keyring is locked or unavailable, Konneva retries removal of the legacy copy on a later launch.
 
-- no file I/O, no serialization to disk;
-- the password must be entered again after the app restarts;
-- the app must show a visible `session-memory` indicator.
+The legacy keyring crates remain linked only for migration and cleanup. CI still checks `scripts/check-vault-stores.sh` to ensure only the explicit Secret Service and Windows stores are linked.
 
-The source-level test `session_vault_source_has_no_disk_io` guards this
-fallback against gaining `std::fs`/file APIs during a refactor.
+## Security trade-off
 
-## Locked or missing keyring
+Plaintext storage is readable by any process or person with access to the user’s files. Do not assume the file is protected by encryption. File permissions reduce cross-user exposure but do not protect against a compromised same-user session, backups or roaming profiles.
 
-- Linux: before each operation the vault reads the default Secret Service
-  collection’s `Locked` property. A locked collection returns `VaultStatus::Locked`
-  instead of silently auto-unlocking and opening a desktop prompt.
-- Missing Secret Service returns `VaultStatus::Unavailable`.
-- Neither state is retried automatically. The UI must show the status and a
-  single manual **Retry keyring** action, which calls the backend `retry()`
-  once and displays the result.
+Never include `credentials.json` or Android app data in support bundles, logs or issue reports. Clearing credentials from Settings is the supported removal path; uninstall instructions are in [`uninstall.md`](uninstall.md).
 
 ## Diagnostics
 
-`CredentialVault::diagnostics()` and `OsKeyringVault::diagnose()` return:
+`CredentialVault::diagnostics()` still exposes a safe snapshot:
 
 ```text
 KeyringDiagnostics {
-  backend,        // secret-service / windows-credential-manager / session-memory
+  backend,        // plaintext-file
   status,         // Ok / Locked / Unavailable / Error
-  dbus_name,      // org.freedesktop.secrets on Linux
-  detail,         // safe error text, never a secret
+  dbus_name,      // None for plaintext storage
+  detail,         // "credentials are stored unencrypted on this device"
 }
 ```
 
-The dashboard keyring banner will consume this in Phase 5.
+The Settings screen shows this warning and the backend name. A legacy OS keyring is no longer tested at startup and there is no keyring unlock prompt.
 
-## Omarchy / Hyprland troubleshooting
-
-```bash
-# Is the Secret Service on the session bus?
-busctl --user status org.freedesktop.secrets
-
-# Is the daemon running?
-systemctl --user status gnome-keyring-daemon
-
-# Which collection is the default, and is it locked?
-gdbus call --session --dest org.freedesktop.secrets \
-  --object-path /org/freedesktop/secrets \
-  --method org.freedesktop.Secret.Service.ReadAlias default
-gdbus call --session --dest org.freedesktop.secrets \
-  --object-path /org/freedesktop/secrets/collection/Default_5fkeyring \
-  --method org.freedesktop.DBus.Properties.Get \
-  org.freedesktop.Secret.Collection Locked
-```
-
-Omarchy may need GNOME Keyring (or another Secret Service provider) started at
-login. Do not start a second daemon for every app launch; diagnose the existing
-session bus first.
-
-## Automated session checks
+## Automated checks
 
 ```bash
-scripts/test-keyring-sessions.sh
+src-tauri$ cargo test -p konneva-vault
 ```
 
-The script creates a disposable D-Bus session, temporary `HOME`/`XDG_RUNTIME_DIR`
-and its own `gnome-keyring-daemon`. It checks the missing service, locked
-collection and deleted/recreated keyring paths without touching the real login
-keyring.
-
-## Evidence
-
-| Date | Scenario | Result |
-|---|---|---|
-| 2026-12-06 | Normal Omarchy keyring round-trip | PASS |
-| 2026-12-07 | Locked collection in a private D-Bus session | PASS (`Locked`, no auto-unlock, no loop) |
-| 2026-12-07 | Missing Secret Service bus | PASS (`Unavailable`, immediate) |
-| 2026-12-07 | Recreated/orphaned keyring | PASS (old entry gone; re-save works; no loop) |
-| Pending | Windows Credential Manager | Needs Windows hardware |
+Tests cover plaintext round-trip, literal password presence, file/directory permissions, corrupt-file handling, read-back verification and the legacy session-vault no-disk guard. The historical keyring tests remain ignored by default and apply only to migration artifacts.

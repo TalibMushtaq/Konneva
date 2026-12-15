@@ -27,6 +27,9 @@ This is the short working decision log. The full rationale lives in the internal
 | 2026-12-07 | **Automated login is allowed on the college network** | Project owner confirmed it is allowed and already done in practice; no written policy reference or dedicated test account was provided |
 | 2026-12-07 | **Data/usage-limit response is not applicable on the college plan** | Owner confirmed; the portal exposes no data/usage-limit state to capture |
 | 2026-12-07 | **Portal host can follow the current private gateway** | The campus hands out different gateways for the same SSID; `useGateway` keeps the profile working while still requiring the SSID match |
+| 2026-12-15 | **Credentials are stored unencrypted on device** | Owner feedback: the shared campus password is not secret, and keyring unlock/locked states caused friction. Desktop uses private `credentials.json` and Android private SharedPreferences; legacy keyring entries migrate once and are deleted after read-back |
+| 2026-12-15 | **Remove local automatic-login cap/cooldown** | Owner feedback: the three-per-hour/60-second limiter forced manual retries. Automatic logins now wait one random 20–30 s delay; manual login stays immediate; single-flight and permanent-failure lockout remain |
+| 2026-12-15 | **Reconnect only to the previous campus OS-saved profile** | Windows/Linux activate an existing saved profile only after an exact SSID scan and fresh live-snapshot check; any other connected Wi-Fi/VPN/unknown SSID disarms recovery. Android cannot force saved-network reconnect and offers Wi-Fi settings instead |
 
 ## Open
 
@@ -47,7 +50,7 @@ remaining hardware gate is the Windows WLAN/IP Helper implementation.
 | UI stack | Tauri 2.13 + Rust 2024 + React 19 + TypeScript + Vite | Implemented; screen-reader/125% checks pending |
 | Linux tray backend | `linux-ksni` (SNI; click events where supported) | Implemented and verified on Omarchy/Quickshell |
 | Linux Wi-Fi backend | `nmcli` event stream + 15s poll, plus direct NetworkManager D-Bus behind the same trait | Implemented |
-| Credential store | `keyring-core` + explicit Windows/Secret Service stores | Implemented; Windows round-trip pending hardware |
+| Credential store | Plaintext private file/preferences; legacy `keyring-core` stores used only for one-time migration/cleanup | Implemented and tested; plaintext risk documented |
 | Autostart | Small custom module (HKCU Run / XDG `.desktop`) | Implemented; Windows read-back pending hardware |
 | Update policy | No auto-update in v1 | Confirmed |
 | Single instance | Tauri single-instance plugin | Implemented |

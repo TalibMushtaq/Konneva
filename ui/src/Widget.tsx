@@ -71,10 +71,10 @@ function widgetCopy(tone: Tone) {
       };
     case "lock":
       return {
-        title: "Keyring locked",
-        short: "Keyring locked",
-        sub: "Unlock the keyring or use this session only.",
-        action: "Retry keyring",
+        title: "Credential storage issue",
+        short: "Needs attention",
+        sub: "Open Settings to check credential storage.",
+        action: "Check storage",
       };
     default:
       return {
@@ -479,7 +479,7 @@ export function Widget({
                       Add network
                     </button>
                     <p className="kw-note">
-                      Each network keeps its own login in your system keyring.
+                      Each network keeps its own login, stored unencrypted on this device.
                     </p>
                     <div className="kw-panel-actions">
                       <button

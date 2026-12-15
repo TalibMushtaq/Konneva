@@ -275,6 +275,15 @@ pub enum NetError {
     Preflight(SafeMsg),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WifiReconnectResult {
+    Activated,
+    AlreadyConnected,
+    NetworkNotInRange,
+    OtherNetworkConnected,
+    SavedProfileMissing,
+}
+
 #[async_trait]
 pub trait WifiMonitor: Send + Sync {
     async fn start(
@@ -677,10 +686,25 @@ fn parse_windows_snapshot(raw: &str) -> Result<Option<WifiSnapshot>, NetError> {
     }))
 }
 
-/// List nearby Wi-Fi networks for the setup wizard.
+/// Read a fresh current Wi-Fi snapshot, bypassing the supervisor's cached status.
+pub async fn current_wifi() -> Result<Option<WifiSnapshot>, NetError> {
+    #[cfg(target_os = "linux")]
+    {
+        snapshot_nmcli().await
+    }
+    #[cfg(target_os = "windows")]
+    {
+        snapshot_windows().await
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        Err(NetError::PlatformUnsupported)
+    }
+}
+
+/// List nearby Wi-Fi networks for setup and explicit scans.
 ///
-/// This is an explicit, user-triggered scan. It never writes to the network and
-/// does not join a network; joining still happens in the OS Wi-Fi UI.
+/// Scanning is read-only and never changes the active connection.
 pub async fn scan_networks() -> Result<Vec<WifiNetwork>, NetError> {
     #[cfg(target_os = "linux")]
     {
@@ -845,6 +869,241 @@ fn parse_netsh_networks(raw: &str, connected_ssid: Option<&str>) -> Vec<WifiNetw
     }
 
     sort_networks(merged)
+}
+
+/// Reconnect only to an exact SSID that already has an OS-saved profile.
+///
+/// Check the live snapshot before scanning, after scanning, and immediately
+/// before activation. A connected Wi-Fi network cancels the attempt even if its
+/// SSID is unreadable.
+pub async fn reconnect_saved_network(
+    ssid: &str,
+    interface: &str,
+) -> Result<WifiReconnectResult, NetError> {
+    if ssid.trim().is_empty() || interface.trim().is_empty() {
+        return Err(NetError::Parse);
+    }
+
+    if let Some(result) = check_reconnect_guard(ssid).await? {
+        return Ok(result);
+    }
+
+    let networks = scan_networks().await?;
+    if !networks.iter().any(|network| network.ssid == ssid) {
+        return Ok(WifiReconnectResult::NetworkNotInRange);
+    }
+
+    // Scanning can take several seconds; a fresh check closes most of the race
+    // where the user joins another network while the scan is running.
+    if let Some(result) = check_reconnect_guard(ssid).await? {
+        return Ok(result);
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        activate_saved_linux(ssid, interface).await
+    }
+    #[cfg(target_os = "windows")]
+    {
+        activate_saved_windows(ssid, interface).await
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        let _ = (ssid, interface);
+        Err(NetError::PlatformUnsupported)
+    }
+}
+
+async fn check_reconnect_guard(ssid: &str) -> Result<Option<WifiReconnectResult>, NetError> {
+    let current = current_wifi().await?;
+    Ok(reconnect_current_guard(current.as_ref(), ssid))
+}
+
+fn reconnect_current_guard(
+    current: Option<&WifiSnapshot>,
+    target_ssid: &str,
+) -> Option<WifiReconnectResult> {
+    match current {
+        Some(snapshot) if snapshot.ssid.as_deref() == Some(target_ssid) => {
+            Some(WifiReconnectResult::AlreadyConnected)
+        }
+        Some(_) => Some(WifiReconnectResult::OtherNetworkConnected),
+        None => None,
+    }
+}
+
+#[cfg(target_os = "linux")]
+async fn run_command_timeout(
+    program: &str,
+    args: &[&str],
+    timeout: Duration,
+) -> Result<String, NetError> {
+    tokio::time::timeout(timeout, run_command(program, args))
+        .await
+        .map_err(|_| NetError::Command(SafeMsg::new(format!("{program} timed out"))))?
+}
+
+/// Activate an existing NetworkManager Wi-Fi profile by UUID.
+///
+/// This never creates a profile and never passes a Wi-Fi password or reads
+/// secrets; the OS must already own a saved connection for this exact SSID.
+#[cfg(target_os = "linux")]
+async fn activate_saved_linux(
+    ssid: &str,
+    interface: &str,
+) -> Result<WifiReconnectResult, NetError> {
+    let profiles = run_command_timeout(
+        "nmcli",
+        &["-t", "-f", "UUID,TYPE", "connection", "show"],
+        Duration::from_secs(15),
+    )
+    .await?;
+
+    for line in profiles.lines() {
+        let fields = split_terse(line);
+        if fields.len() < 2 || fields[1].trim() != "802-11-wireless" {
+            continue;
+        }
+        let uuid = fields[0].trim();
+        if uuid.is_empty() {
+            continue;
+        }
+        let details = run_command_timeout(
+            "nmcli",
+            &[
+                "-t",
+                "-f",
+                "802-11-wireless.ssid",
+                "connection",
+                "show",
+                "uuid",
+                uuid,
+            ],
+            Duration::from_secs(10),
+        )
+        .await?;
+        let profile_ssid = details.lines().find_map(|line| {
+            let fields = split_terse(line);
+            (fields.len() >= 2).then(|| fields[1].clone())
+        });
+        if profile_ssid.as_deref() != Some(ssid) {
+            continue;
+        }
+
+        // The user may have connected during the saved-profile lookup.
+        if let Some(result) = check_reconnect_guard(ssid).await? {
+            return Ok(result);
+        }
+
+        run_command_timeout(
+            "nmcli",
+            &[
+                "-w",
+                "20",
+                "connection",
+                "up",
+                "uuid",
+                uuid,
+                "ifname",
+                interface,
+            ],
+            Duration::from_secs(25),
+        )
+        .await?;
+        return Ok(WifiReconnectResult::Activated);
+    }
+
+    Ok(WifiReconnectResult::SavedProfileMissing)
+}
+
+#[cfg(target_os = "windows")]
+async fn run_netsh(args: &[&str], timeout: Duration) -> Result<String, NetError> {
+    let mut command = Command::new("netsh.exe");
+    command
+        .arg("wlan")
+        .args(args)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    command.creation_flags(0x0800_0000);
+
+    let output = tokio::time::timeout(timeout, command.output())
+        .await
+        .map_err(|_| NetError::Command(SafeMsg::new("Wi-Fi reconnect command timed out")))?
+        .map_err(|_| {
+            NetError::Command(SafeMsg::new("could not start the Wi-Fi reconnect command"))
+        })?;
+    if !output.status.success() {
+        return Err(NetError::Command(SafeMsg::new(
+            "Windows Wi-Fi reconnect command failed",
+        )));
+    }
+    Ok(decode_windows_output(&output.stdout))
+}
+
+#[cfg(target_os = "windows")]
+async fn activate_saved_windows(
+    ssid: &str,
+    interface: &str,
+) -> Result<WifiReconnectResult, NetError> {
+    let raw_profiles = run_netsh(&["show", "profiles"], Duration::from_secs(15)).await?;
+    for profile in parse_netsh_profile_names(&raw_profiles) {
+        let profile_arg = format!("name={profile}");
+        let raw_profile =
+            run_netsh(&["show", "profile", &profile_arg], Duration::from_secs(10)).await?;
+        if !parse_netsh_profile_ssids(&raw_profile)
+            .iter()
+            .any(|profile_ssid| profile_ssid == ssid)
+        {
+            continue;
+        }
+
+        let name_arg = format!("name={profile}");
+        let ssid_arg = format!("ssid={ssid}");
+        let interface_arg = format!("interface={interface}");
+        if let Some(result) = check_reconnect_guard(ssid).await? {
+            return Ok(result);
+        }
+        run_netsh(
+            &["connect", &name_arg, &ssid_arg, &interface_arg],
+            Duration::from_secs(25),
+        )
+        .await?;
+        return Ok(WifiReconnectResult::Activated);
+    }
+    Ok(WifiReconnectResult::SavedProfileMissing)
+}
+
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+fn parse_netsh_profile_names(raw: &str) -> Vec<String> {
+    raw.lines()
+        .filter_map(|line| {
+            let trimmed = line.trim();
+            if !trimmed.starts_with("All User Profile")
+                && !trimmed.starts_with("Current User Profile")
+            {
+                return None;
+            }
+            let (_, value) = trimmed.split_once(':')?;
+            let name = value.trim();
+            (!name.is_empty()).then(|| name.to_string())
+        })
+        .collect()
+}
+
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+fn parse_netsh_profile_ssids(raw: &str) -> Vec<String> {
+    raw.lines()
+        .filter_map(|line| {
+            let trimmed = line.trim();
+            if !trimmed.starts_with("SSID name") {
+                return None;
+            }
+            let (_, value) = trimmed.split_once(':')?;
+            let ssid = value.trim().trim_matches('"');
+            (!ssid.is_empty()).then(|| ssid.to_string())
+        })
+        .collect()
 }
 
 fn strongest(current: Option<u8>, candidate: Option<u8>) -> Option<u8> {
@@ -1017,6 +1276,7 @@ async fn run_command(program: &str, args: &[&str]) -> Result<String, NetError> {
         .args(args)
         .env("LC_ALL", "C")
         .env("LANG", "C")
+        .kill_on_drop(true)
         .output()
         .await
         .map_err(|error| {
@@ -1531,6 +1791,54 @@ mod tests {
         }
         assert_eq!(decode_windows_output(&bytes), text);
         assert_eq!(decode_windows_output(text.as_bytes()), text);
+    }
+
+    #[test]
+    fn reconnect_guard_never_overrides_another_connected_wifi() {
+        let other = WifiSnapshot {
+            ssid: Some("Home Wi-Fi".to_string()),
+            interface: "wlan0".to_string(),
+            ..WifiSnapshot::default()
+        };
+        assert_eq!(
+            reconnect_current_guard(Some(&other), "Campus"),
+            Some(WifiReconnectResult::OtherNetworkConnected)
+        );
+
+        let unknown = WifiSnapshot {
+            ssid: None,
+            interface: "wlan0".to_string(),
+            ..WifiSnapshot::default()
+        };
+        assert_eq!(
+            reconnect_current_guard(Some(&unknown), "Campus"),
+            Some(WifiReconnectResult::OtherNetworkConnected)
+        );
+
+        let campus = WifiSnapshot {
+            ssid: Some("Campus".to_string()),
+            interface: "wlan0".to_string(),
+            ..WifiSnapshot::default()
+        };
+        assert_eq!(
+            reconnect_current_guard(Some(&campus), "Campus"),
+            Some(WifiReconnectResult::AlreadyConnected)
+        );
+        assert_eq!(reconnect_current_guard(None, "Campus"), None);
+    }
+
+    #[test]
+    fn parses_windows_saved_profiles_and_their_ssids() {
+        let profiles = "Profiles on interface Wi-Fi:\r\n\r\nGroup policy profiles (read only)\r\n---------------------------------\r\n    <None>\r\n\r\nUser profiles\r\n-----------------\r\n    All User Profile     : Campus\r\n    All User Profile     : Home Wi-Fi\r\n";
+        assert_eq!(
+            parse_netsh_profile_names(profiles),
+            vec!["Campus".to_string(), "Home Wi-Fi".to_string()]
+        );
+        let profile = "Profile Campus on interface Wi-Fi:\r\n-----------------------------------------------------------------------\r\nSSID name              : \"Campus\"\r\n";
+        assert_eq!(
+            parse_netsh_profile_ssids(profile),
+            vec!["Campus".to_string()]
+        );
     }
 
     #[test]

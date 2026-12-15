@@ -125,7 +125,7 @@ export function LinuxGuide() {
             </div>
             <div>
               <dt>Credentials</dt>
-              <dd>Secret Service keyring</dd>
+              <dd>Private local file (unencrypted)</dd>
             </div>
           </dl>
           <h3>After install</h3>

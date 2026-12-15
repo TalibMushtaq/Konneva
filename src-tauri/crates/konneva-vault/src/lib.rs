@@ -2,17 +2,20 @@
 
 //! Credential storage for Konneva.
 //!
-//! Two implementations are provided:
-//! - [`OsKeyringVault`]: the OS credential store (Windows Credential Manager or
-//!   Linux Secret Service), with read-back verification.
-//! - [`SessionVault`]: an in-memory fallback for “this session only”. It never
+//! Three implementations are provided:
+//! - [`PlaintextFileVault`]: the normal credential store. It deliberately saves
+//!   readable JSON for this app because the shared campus password is not secret.
+//! - [`OsKeyringVault`]: legacy OS keyring storage, retained for one-time import
+//!   and cleanup of entries created by older releases.
+//! - [`SessionVault`]: an in-memory store for “this session only”. It never
 //!   touches disk.
-//!
-//! There is intentionally no plaintext file fallback.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+mod plaintext;
+pub use plaintext::PlaintextFileVault;
 
 use konneva_types::{CredRef, Credentials, ExposeSecret, SafeMsg};
 use serde::{Deserialize, Serialize};
@@ -128,7 +131,7 @@ fn decode(bytes: &[u8]) -> Result<Credentials, VaultError> {
     ))
 }
 
-fn sentinel_ref() -> Result<CredRef, VaultError> {
+pub(crate) fn sentinel_ref() -> Result<CredRef, VaultError> {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|_| VaultError::InvalidData)?
